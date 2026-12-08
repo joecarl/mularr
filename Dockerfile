@@ -1,5 +1,5 @@
 # Stage 1: Build Frontend
-FROM node:24-trixie AS frontend-builder
+FROM node:26-trixie AS frontend-builder
 
 WORKDIR /app/frontend
 
@@ -15,7 +15,7 @@ COPY backend/src/types ../backend/src/types
 RUN npm run build
 
 # Stage 2: Build Backend
-FROM node:24-trixie AS backend-builder
+FROM node:26-trixie AS backend-builder
 
 WORKDIR /app/backend
 
@@ -32,19 +32,19 @@ RUN npm run build
 RUN npm prune --omit=dev
 
 # Stage 3: Production Image
-FROM node:24-trixie-slim
+FROM node:26-trixie-slim
 
 WORKDIR /app
 
 # Config Locales to support UTF-8 (tildes, ñ, etc)
 RUN apt-get update && apt-get install -y --no-install-recommends locales \
-    && echo "en_US.UTF-8 UTF-8" > /etc/locale.gen \
-    && locale-gen en_US.UTF-8 \
-    && rm -rf /var/lib/apt/lists/*
+	&& echo "en_US.UTF-8 UTF-8" > /etc/locale.gen \
+	&& locale-gen en_US.UTF-8 \
+	&& rm -rf /var/lib/apt/lists/*
 
 ENV LANG=en_US.UTF-8 \
-    LANGUAGE=en_US:en \
-    LC_ALL=en_US.UTF-8
+	LANGUAGE=en_US:en \
+	LC_ALL=en_US.UTF-8
 
 # Install tini; install aMule via shared script
 COPY install-amule-gh-release.sh /tmp/install-amule.sh

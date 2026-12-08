@@ -1,6 +1,6 @@
 {
 	"name": "Mularr Dev Environment",
-	"image": "mcr.microsoft.com/devcontainers/typescript-node",
+	"image": "mcr.microsoft.com/devcontainers/typescript-node:26",
 	"features": {
 		"ghcr.io/devcontainers/features/docker-outside-of-docker:1": {
 			"moby": false
