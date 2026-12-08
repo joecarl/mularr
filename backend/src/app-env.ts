@@ -161,7 +161,7 @@ function loadConfig(): AppConfig {
 	// Mock mode never notifies a real chat, whatever the environment says
 	const telegramBotToken = mockMode ? undefined : envString('TELEGRAM_BOT_TOKEN');
 	// Single data directory (mularr.db, jwt-secret, telegram/, amule/). The Docker image sets DATA_DIR to its
-	// /app/data volume; in the devcontainer it is dev-data/ at the repository root, which .devcontainer/setup-amule.sh
+	// /app/data volume; in the devcontainer it is dev-data/ at the repository root, which the dev container setup
 	// seeds with an amule.conf. DATABASE_PATH predates DATA_DIR: when set it still wins, and the data directory is
 	// the one containing the database as before, so existing deployments keep their layout untouched.
 	const legacyDatabasePath = mockMode ? undefined : envString('DATABASE_PATH');

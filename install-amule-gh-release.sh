@@ -48,6 +48,10 @@ rm -rf "${INSTALL_DIR}"
 mv /tmp/squashfs-root "${INSTALL_DIR}"
 rm "${APPIMAGE_PATH}"
 
+# Since aMule 3.2.0 the AppImage extracts its directories as 0700, which
+# leaves amuled unreachable for the non-root user that runs it.
+find "${INSTALL_DIR}" -type d -exec chmod 755 {} +
+
 # Symlink binaries. Fail hard if a binary is missing — a silent skip would
 # produce an image without amuled (e.g. if an arch variant of the AppImage
 # ever ships a different internal layout).
@@ -71,11 +75,12 @@ rm -rf \
     "${INSTALL_DIR}"/*.desktop \
     "${INSTALL_DIR}"/.DirIcon
 
-# Remove GUI-only binaries (only amuled and amulecmd are needed in headless mode)
+# Remove GUI-only binaries and the HTTP front ends (only amuled and amulecmd are needed in headless mode)
 rm -f \
     "${INSTALL_DIR}/usr/bin/amule" \
     "${INSTALL_DIR}/usr/bin/amulegui" \
     "${INSTALL_DIR}/usr/bin/amuleweb" \
+    "${INSTALL_DIR}/usr/bin/amuleapi" \
     "${INSTALL_DIR}/usr/bin/wxcas" \
     "${INSTALL_DIR}/usr/bin/alc" \
     "${INSTALL_DIR}/usr/bin/alcc" \

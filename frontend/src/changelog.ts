@@ -36,6 +36,11 @@ export const CHANGELOG: ChangelogVersion[] = [
 				type: 'fix',
 				text: 'A download that aMule does not take (for instance a hash that is not among the current search results, or a link the daemon refuses) is now reported as failed, with the reason, both in the web interface and to Sonarr/Radarr; it used to be answered as added and then never show up. Changing the category of a download in progress likewise fails when aMule does not apply it.',
 			},
+			{
+				id: 22,
+				type: 'improvement',
+				text: 'aMule updated to 3.2.0 in the Docker image, a security release that fixes 15 vulnerabilities. From this version on aMule only accepts category folders inside the directories listed in allowed-remote-dirs.dat, in its config directory; Mularr creates that file allowing any folder, so categories keep working as before, and leaves it alone once it has entries.',
+			},
 		],
 	},
 	{

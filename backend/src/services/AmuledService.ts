@@ -214,6 +214,7 @@ export class AmuledService {
 				// File didn't exist — ignore
 			}
 		}
+		this.ensureAllowedRemoteDirs();
 		this.logger.info('Starting aMule daemon...');
 		const child = spawn('amuled', ['-c', this.configDir], {
 			detached: true,
@@ -234,6 +235,25 @@ export class AmuledService {
 			this.logger.info('aMule daemon started successfully.');
 		} else {
 			this.logger.error('aMule daemon may not have started — EC port not reachable after 30 s.');
+		}
+	}
+
+	/**
+	 * Since aMule 3.2.0 folders set through EC must lie under a root listed in allowed-remote-dirs.dat,
+	 * which the daemon reads at startup. This methods defaults it to '/' when missing or empty.
+	 */
+	private ensureAllowedRemoteDirs(): void {
+		const fileName = 'allowed-remote-dirs.dat';
+		const filePath = path.join(this.configDir, fileName);
+		try {
+			if (fs.existsSync(filePath) && fs.readFileSync(filePath, 'utf-8').trim() !== '') {
+				return;
+			}
+			fs.mkdirSync(this.configDir, { recursive: true });
+			fs.writeFileSync(filePath, '/\n', 'utf-8');
+			this.logger.info(`Wrote the default ${fileName} (any folder can be set through EC).`);
+		} catch (e: any) {
+			this.logger.error(`Failed to write ${fileName}; aMule will refuse new category folders:`, e.message);
 		}
 	}
 
