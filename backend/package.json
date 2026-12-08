@@ -7,7 +7,7 @@
 		"dev": "tsx watch src/index.ts"
 	},
 	"dependencies": {
-		"amule-ec-client": "^0.8.0",
+		"amule-ec-client": "^0.8.1",
 		"axios": "^1.22.0",
 		"better-sqlite3": "^13.2.0",
 		"cors": "^2.8.6",

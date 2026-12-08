@@ -29,6 +29,16 @@ export interface ChangelogVersion {
 
 export const CHANGELOG: ChangelogVersion[] = [
 	{
+		version: '1.0.1',
+		entries: [
+			{
+				id: 21,
+				type: 'fix',
+				text: 'A download that aMule does not take (for instance a hash that is not among the current search results, or a link the daemon refuses) is now reported as failed, with the reason, both in the web interface and to Sonarr/Radarr; it used to be answered as added and then never show up. Changing the category of a download in progress likewise fails when aMule does not apply it.',
+			},
+		],
+	},
+	{
 		version: '1.0.0',
 		date: '2026-10-07',
 		entries: [

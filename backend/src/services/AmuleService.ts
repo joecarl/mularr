@@ -582,48 +582,51 @@ export class AmuleService {
 		}
 	}
 
+	/**
+	 * Adds a download from an eD2k link or from the hash of one of the current search results, and starts
+	 * tracking it in the DB. Throws when the download does not end up in aMule's queue, with the daemon's
+	 * reason when it gave one. A download already tracked as completed is left as it is (nothing to add).
+	 */
 	async addDownload(link: string) {
 		this.logger.info('Adding download:', link);
 
-		// Parse metadata for DB
-		let hash: string | undefined;
-
 		const fileRefData = getDataFromFileRef(link);
-		if (fileRefData) {
-			hash = fileRefData.hash;
-		} else {
-			this.logger.warn('Failed to parse link for metadata:', link);
-		}
+		if (!fileRefData) throw new Error(`Not an eD2k link or file hash: ${link}`);
+		const hash = fileRefData.hash;
 
+		// The daemon's refusal alone decides nothing: it also refuses a file that is already in its queue,
+		// which is as good as added. What counts is the queue, checked below.
+		let refusal: string | undefined;
 		try {
-			if (!fileRefData) {
-				throw new Error('File ref error, cannot add download');
-			} else if (!fileRefData.isEd2kLink) {
-				// This will only work if the hash is in the last search results.
-				await this.client.downloadSearchResult(Buffer.from(link, 'hex'));
-				this.logger.debug(`Added download for hash ${link}`);
-			} else if (fileRefData.isEd2kLink) {
+			if (fileRefData.isEd2kLink) {
 				await this.client.downloadEd2kLink(link);
 				this.logger.debug(`Added download for ed2k link`);
+			} else {
+				// This will only work if the hash is in the last search results (the daemon gives no feedback).
+				await this.client.downloadSearchResult(Buffer.from(link, 'hex'));
+				this.logger.debug(`Added download for hash ${link}`);
 			}
-		} catch (e) {
+		} catch (e: any) {
 			this.logger.error('EC Client failed to add download:', e);
+			refusal = e.message;
 		}
 
-		if (hash) {
-			const added = await this.client.getDownloadQueue();
-			const fileInQueue = added.find((f) => (f.fileHashHexString || '').toLowerCase() === hash!.toLowerCase());
-			if (!fileInQueue) {
-				this.logger.error('File not found in queue after adding, skipping DB insert:', hash);
+		const queue = await this.client.getDownloadQueue();
+		const fileInQueue = queue.find((f) => (f.fileHashHexString || '').toLowerCase() === hash);
+		if (!fileInQueue) {
+			if (this.db.getDownload(hash)?.is_completed) {
+				this.logger.info('Download already completed, nothing to add:', hash);
 				return;
 			}
-			const name = fileInQueue.fileName ?? 'Unknown';
-			const size = fileInQueue.sizeFull ?? 0;
-			try {
-				this.db.addDownload(hash, name, size);
-			} catch (dbe) {
-				this.logger.error('DB Insert Error:', dbe);
-			}
+			throw new Error(`aMule did not add the download${refusal ? `: ${refusal}` : ''}`);
+		}
+
+		const name = fileInQueue.fileName ?? 'Unknown';
+		const size = fileInQueue.sizeFull ?? 0;
+		try {
+			this.db.addDownload(hash, name, size);
+		} catch (dbe) {
+			this.logger.error('DB Insert Error:', dbe);
 		}
 	}
 
@@ -746,8 +749,9 @@ export class AmuleService {
 			await this.client.createCategory(category);
 			const ctgs = await this.getCategories();
 			// Get ctg with highest ID - should be the one we just created
-			const created = ctgs.reduce((prev, current) => (prev.id > current.id ? prev : current));
-			if (created.name !== category.name) {
+			// (a daemon that never had a category lists none at all, not even the default one)
+			const created = ctgs.length > 0 ? ctgs.reduce((prev, current) => (prev.id > current.id ? prev : current)) : undefined;
+			if (created?.name !== category.name) {
 				throw new Error('Failed to verify created category');
 			}
 			return created;

@@ -195,19 +195,16 @@ export class TelegramMediaProvider implements IMediaProvider {
 		const hash = link;
 
 		const msg = this.indexer.getFileInfo(chatId, messageId);
+		if (!msg) throw new Error(`Telegram message not found in the index: ${link}`);
 
-		if (msg) {
-			const existing = this.db.getDownload(hash);
-			if (!existing) {
-				this.db.addDownload(hash, msg.file_name || 'Unknown', Number(msg.file_size) || 0, null, 'telegram');
-				this.logger.info('Added to DB:', hash);
-			}
-			this.indexer.startDownload(chatId, messageId, hash).catch((err: any) => {
-				this.logger.error(`startDownload failed ${hash}:`, err);
-			});
-		} else {
-			this.logger.warn('Message not found:', chatId, messageId);
+		const existing = this.db.getDownload(hash);
+		if (!existing) {
+			this.db.addDownload(hash, msg.file_name || 'Unknown', Number(msg.file_size) || 0, null, 'telegram');
+			this.logger.info('Added to DB:', hash);
 		}
+		this.indexer.startDownload(chatId, messageId, hash).catch((err: any) => {
+			this.logger.error(`startDownload failed ${hash}:`, err);
+		});
 	}
 
 	async removeDownload(hash: string): Promise<void> {

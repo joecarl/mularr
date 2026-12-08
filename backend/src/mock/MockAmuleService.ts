@@ -289,10 +289,7 @@ export class MockAmuleService {
 			const result = this.world.findSearchResult(link);
 			file = result ? { hash: result.hash, name: result.name, size: result.size } : null;
 		}
-		if (!file) {
-			this.logger.error('File ref error, cannot add download:', link);
-			return;
-		}
+		if (!file) throw new Error(`aMule did not add the download: ${link}`);
 		if (!this.world.findQueueEntry(file.hash)) this.world.addQueueEntry(file.hash, file.name, file.size);
 		this.db.addDownload(file.hash, file.name, file.size);
 	}
