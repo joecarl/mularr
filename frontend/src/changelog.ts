@@ -46,6 +46,11 @@ export const CHANGELOG: ChangelogVersion[] = [
 				type: 'feature',
 				text: 'Release name tweaks: a new block in the Settings lists the rewrites Mularr applies to the release names Sonarr and Radarr read, each with its own switch, and lets you add your own as scripts. It includes a new one for Sonarr, off by default, for file names that start with the episode number ("1x01 - Title.mkv").',
 			},
+			{
+				id: 24,
+				type: 'fix',
+				text: 'A finished download now shows its path in the queue of Sonarr, Radarr and Lidarr, so tools that read that queue, like Unpackerr, can find it; the path used to be missing until the import. They may take up to 10 minutes to notice the change after updating (testing the download client in their settings makes it immediate).',
+			},
 		],
 	},
 	{

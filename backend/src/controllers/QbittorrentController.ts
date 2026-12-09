@@ -59,9 +59,10 @@ export class QbittorrentController {
 	};
 
 	// qBittorrent API: GET /api/v2/app/webapiVersion
+	// >= 2.6.1 so the *arr apps read content_path; < 2.8.1 so they keep calling setShareLimits.
 	getWebApiVersion = async (req: Request, res: Response) => {
 		this.logger.debug('WebAPI Version requested');
-		res.send('2.0');
+		res.send('2.7.0');
 	};
 
 	getCategories = async (req: Request, res: Response) => {
