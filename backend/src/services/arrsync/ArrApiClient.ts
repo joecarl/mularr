@@ -29,7 +29,7 @@ export interface SearchJob {
 /** ed2k servers ignore shorter keywords. */
 const MIN_QUERY_LENGTH = 3;
 
-/** Search query for a library title: drops the disambiguation year Sonarr appends ("Doctor Who (2005)"), widens apostrophes. */
+/** Search query for a library title: drops the disambiguation year Sonarr appends ("My Show (2005)"), widens apostrophes. */
 export function titleToSearchQuery(title: string): string | null {
 	const cleaned = title
 		.replace(/\s*\(\d{4}\)\s*$/, '')

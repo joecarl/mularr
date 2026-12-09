@@ -7,6 +7,7 @@ import { StarBanner } from '../../components/StarBanner';
 import { smartLoad } from '../../utils/scheduling';
 import { SharedDirsSettings } from './components/SharedDirsSettings';
 import { BlacklistSettings } from './components/BlacklistSettings';
+import { NameTweaksSettings } from './components/NameTweaksSettings';
 import tpl from './SettingsView.html';
 import './SettingsView.css';
 
@@ -304,5 +305,6 @@ export const SettingsView = component(() => {
 			isLocked: () => lockedSharedDirs.get(),
 		}),
 		blacklistSection: BlacklistSettings(),
+		nameTweaksSection: NameTweaksSettings(),
 	});
 });

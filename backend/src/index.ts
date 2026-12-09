@@ -17,6 +17,7 @@ import { MularrMonitoringService } from './services/MularrMonitoringService';
 import { MediaProviderService, MediaSearchService } from './services/mediaprovider';
 import { ArrSyncService } from './services/arrsync/ArrSyncService';
 import { ProviderFeedService } from './services/indexerfeed/ProviderFeedService';
+import { NameTweakService } from './services/nametweaks/NameTweakService';
 import { HispashareService } from './services/hispashare/HispashareService';
 import { ExtensionsService } from './services/ExtensionsService';
 import { SpeedHistoryService } from './services/SpeedHistoryService';
@@ -26,6 +27,7 @@ import { systemRoutes } from './routes/systemRoutes';
 import { qbittorrentRoutes } from './routes/qbittorrentRoutes';
 import { indexerRoutes } from './routes/indexerRoutes';
 import { indexerFeedRoutes } from './routes/indexerFeedRoutes';
+import { nameTweaksRoutes } from './routes/nameTweaksRoutes';
 import { extensionsRoutes } from './routes/extensionsRoutes';
 import { telegramRoutes } from './routes/telegramRoutes';
 import { mediaProviderRoutes } from './routes/mediaProviderRoutes';
@@ -154,6 +156,9 @@ async function main() {
 	container.register(ProviderFeedService, providerFeedService);
 	if (!mockMode) providerFeedService.start();
 
+	// Initialize the name tweaks (how release names are rewritten for Sonarr/Radarr in the Torznab answers)
+	container.register(NameTweakService, new NameTweakService());
+
 	// Initialize Speed History Service (records download/upload samples for the dashboard)
 	const speedHistoryService = mockMode ? new MockSpeedHistoryService() : new SpeedHistoryService();
 	container.register(SpeedHistoryService, speedHistoryService);
@@ -184,6 +189,7 @@ async function main() {
 	app.use('/api/as-torznab-indexer', withAuth(indexerRoutes())); // Torznab indexer for Sonarr/Radarr/Lidarr
 	app.use('/api/blacklist', withAuth(blacklistRoutes()));
 	app.use('/api/indexer-feed', withAuth(indexerFeedRoutes())); // Web UI view of the feed and the *arr wanted sync
+	app.use('/api/name-tweaks', withAuth(nameTweaksRoutes())); // Web UI management of the tweaks that rewrite release names for the *arr
 
 	// -- Serve static files from the 'public' folder ------------------------------
 

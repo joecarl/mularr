@@ -38,6 +38,8 @@ export interface IndexerFeedItem {
 
 export interface IndexerFeedListResponse {
 	items: IndexerFeedItem[];
+	/** By hash, what Sonarr/Radarr are told instead of the file name, for the items a name tweak changes. */
+	publishedNames: Record<string, string>;
 	/** Size of the whole result set for the applied filters, not of this page. */
 	total: number;
 	offset: number;

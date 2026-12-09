@@ -1,0 +1,20 @@
+<div class="name-tweaks-dialog tweaks-text">
+	<div>A custom tweak is a script of your own, for the names the built-in tweaks do not cover.</div>
+	<ol class="tweaks-steps">
+		<li>Save a <code>.js</code> file in <code data-cb="scriptsDir"></code>.</li>
+		<li>Open <b>Manage Tweaks</b>: the file is listed there, disabled until you enable it.</li>
+	</ol>
+	<div>The script exports one function that gets the name and what is known about the release, and returns the name
+		to publish:</div>
+	<pre class="tweaks-code">module.exports = (name, release) =&gt; (release.app === 'sonarr' ? name.replace(/ \(2015\)/, '') : name);</pre>
+	<div><code>release</code> carries <code>app</code> (sonarr or radarr), <code>query</code> (the searched title, if
+		any), <code>fileName</code>, <code>provider</code>, <code>size</code> and, when the provider has the movie or
+		series in its catalogue, <code>type</code>, <code>title</code>, <code>year</code> and <code>imdbId</code>.
+		Custom tweaks run after the built-in ones, in the order of their file names. One that fails or takes too long
+		is skipped and the name goes out as it was.</div>
+	<div class="tweaks-warning">Scripts run with everything the Mularr backend can reach. Use only scripts you trust
+		and protect this web interface with credentials: whoever can use it can enable a script, and can make aMule
+		save a download into that folder.</div>
+	<div>If you think your script could be useful to others, you can contribute it by opening a pull request in the
+		<a href="https://github.com/joecarl/mularr/pulls" target="_blank" rel="noopener">Mularr repository</a>.</div>
+</div>

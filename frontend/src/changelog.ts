@@ -29,7 +29,7 @@ export interface ChangelogVersion {
 
 export const CHANGELOG: ChangelogVersion[] = [
 	{
-		version: '1.0.1',
+		version: '1.1.0',
 		entries: [
 			{
 				id: 21,
@@ -40,6 +40,11 @@ export const CHANGELOG: ChangelogVersion[] = [
 				id: 22,
 				type: 'improvement',
 				text: 'aMule updated to 3.2.0 in the Docker image, a security release that fixes 15 vulnerabilities. From this version on aMule only accepts category folders inside the directories listed in allowed-remote-dirs.dat, in its config directory; Mularr creates that file allowing any folder, so categories keep working as before, and leaves it alone once it has entries.',
+			},
+			{
+				id: 23,
+				type: 'feature',
+				text: 'Release name tweaks: a new block in the Settings lists the rewrites Mularr applies to the release names Sonarr and Radarr read, each with its own switch, and lets you add your own as scripts. It includes a new one for Sonarr, off by default, for file names that start with the episode number ("1x01 - Title.mkv").',
 			},
 		],
 	},

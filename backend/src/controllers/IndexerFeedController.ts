@@ -1,8 +1,10 @@
 import { Request, Response } from 'express';
 import { container } from '../services/container/ServiceContainer';
-import { MainDB, type IndexerFeedMediaType } from '../services/db/MainDB';
+import { MainDB, type IndexerFeedMediaType, type IndexerFeedRecord } from '../services/db/MainDB';
 import { ArrSyncService } from '../services/arrsync/ArrSyncService';
 import { ProviderFeedService } from '../services/indexerfeed/ProviderFeedService';
+import { feedRecordToRelease } from '../services/indexerfeed/feedRecords';
+import { NameTweakService } from '../services/nametweaks/NameTweakService';
 import type { IndexerFeedListResponse } from '../types/IndexerFeedTypes';
 
 const DEFAULT_LIMIT = 100;
@@ -13,6 +15,7 @@ export class IndexerFeedController {
 	private readonly db = container.get(MainDB);
 	private readonly arrSyncService = container.get(ArrSyncService);
 	private readonly providerFeedService = container.get(ProviderFeedService);
+	private readonly nameTweaks = container.get(NameTweakService);
 
 	list = (req: Request, res: Response) => {
 		try {
@@ -23,8 +26,10 @@ export class IndexerFeedController {
 			const start = Math.max(0, parseInt(offset as string) || 0);
 			const size = Math.min(MAX_LIMIT, Math.max(1, parseInt(limit as string) || DEFAULT_LIMIT));
 			const query = { mediaType, search, jobKey };
+			const items = this.db.getIndexerFeed(query, start, size);
 			const response: IndexerFeedListResponse = {
-				items: this.db.getIndexerFeed(query, start, size),
+				items,
+				publishedNames: this.publishedNames(items),
 				total: this.db.countIndexerFeed(query),
 				offset: start,
 				limit: size,
@@ -34,6 +39,17 @@ export class IndexerFeedController {
 			res.status(500).json({ error: e.message });
 		}
 	};
+
+	/** By hash, the names the name tweaks change in the RSS feed: TV rows as Sonarr reads them, movie rows as Radarr does. */
+	private publishedNames(items: IndexerFeedRecord[]): Record<string, string> {
+		const publish = { tv: this.nameTweaks.publisherFor({ app: 'sonarr' }), movie: this.nameTweaks.publisherFor({ app: 'radarr' }) };
+		const published: Record<string, string> = {};
+		for (const item of items) {
+			const name = publish[item.media_type]?.(feedRecordToRelease(item));
+			if (name && name !== item.name) published[item.hash] = name;
+		}
+		return published;
+	}
 
 	remove = (req: Request, res: Response) => {
 		try {

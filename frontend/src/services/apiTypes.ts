@@ -39,6 +39,15 @@ export type {
 	ProviderFeedStatus,
 	ProviderFeedStatusResponse,
 } from '../../../backend/src/types/IndexerFeedTypes';
+export type {
+	NameTweak,
+	NameTweakApp,
+	NameTweakKind,
+	NameTweakListResponse,
+	NameTweakTestRequest,
+	NameTweakTestResponse,
+	NameTweakTestStep,
+} from '../../../backend/src/types/NameTweakTypes';
 export type { AuthStatus } from '../../../backend/src/types/AuthTypes';
 export type { DiskDir, DiskRole, DiskSpace } from '../../../backend/src/types/SystemTypes';
 

@@ -145,4 +145,12 @@
 		color: #ff4d4d;
 		word-break: break-word;
 	}
+
+	/* What the name tweaks publish instead of the file name, under it */
+	.published-name {
+		font-size: 0.85em;
+		opacity: 0.75;
+		overflow: hidden;
+		text-overflow: ellipsis;
+	}
 }

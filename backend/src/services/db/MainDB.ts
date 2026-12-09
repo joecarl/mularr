@@ -54,6 +54,13 @@ export interface BlacklistEntry {
 	added_at: string;
 }
 
+/** A row of the name_tweaks table: the switch of a name tweak (see services/nametweaks). No row means its default state. */
+export interface NameTweakStateRecord {
+	/** NameTweak.id: "builtin:<key>" or "script:<file name>". */
+	id: string;
+	enabled: number;
+}
+
 /** A row of the indexer_feed table; same shape as the wire type. */
 export type IndexerFeedRecord = IndexerFeedItem;
 export type { IndexerFeedMediaType };
@@ -158,6 +165,11 @@ export class MainDB {
 				discovered_at DATETIME NOT NULL
 			);
 			CREATE INDEX IF NOT EXISTS idx_indexer_feed_discovered ON indexer_feed (media_type, discovered_at DESC);
+
+			CREATE TABLE IF NOT EXISTS name_tweaks (
+				id TEXT PRIMARY KEY,
+				enabled INTEGER NOT NULL
+			);
 		`);
 
 		this.migrate();
@@ -518,5 +530,23 @@ export class MainDB {
 				 AND hash NOT IN (SELECT hash FROM indexer_feed WHERE job_key = ? ORDER BY discovered_at DESC, hash LIMIT ?)`
 			)
 			.run(jobKey, jobKey, keep).changes;
+	}
+
+	// ---------------------------------------------------------
+	// Name tweaks (how release names are rewritten for Sonarr/Radarr)
+	// ---------------------------------------------------------
+
+	public getNameTweakStates(): NameTweakStateRecord[] {
+		return this.db.prepare<[], NameTweakStateRecord>('SELECT * FROM name_tweaks').all();
+	}
+
+	public setNameTweakEnabled(id: string, enabled: boolean) {
+		this.db
+			.prepare('INSERT INTO name_tweaks (id, enabled) VALUES (?, ?) ON CONFLICT(id) DO UPDATE SET enabled = excluded.enabled')
+			.run(id, enabled ? 1 : 0);
+	}
+
+	public deleteNameTweakState(id: string) {
+		this.db.prepare('DELETE FROM name_tweaks WHERE id = ?').run(id);
 	}
 }

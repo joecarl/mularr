@@ -69,6 +69,8 @@ function feedBadgeOf(s: ProviderFeedStatus): { text: string; color: string } {
 interface FeedRowProps {
 	/** Selection only: the feed comes sorted from the server, see getIndexerFeed. */
 	mgr: ListManager<IndexerFeedItem>;
+	/** By hash, the name the feed publishes for the releases whose name tweaks change it (see IndexerFeedListResponse.publishedNames). */
+	publishedNames: () => Record<string, string>;
 	onBlacklist: (items: IndexerFeedItem[]) => void;
 	onRemove: (items: IndexerFeedItem[]) => void;
 }
@@ -76,13 +78,14 @@ interface FeedRowProps {
 /** One row per feed release; rows are selectable and the context menu acts on the whole selection. */
 const FeedRows = componentList<IndexerFeedItem, FeedRowProps>(
 	(it, i, l, props) => {
-		const { mgr, onBlacklist, onRemove } = props!;
+		const { mgr, publishedNames, onBlacklist, onRemove } = props!;
 		const ctxMenu = inject(ContextMenuService);
 		const item = it.get.bind(it);
 		const isSelected = computed(() => mgr.selectedHashes.get().has(item().hash));
 		const type = () => MEDIA_TYPE_LABELS[item().media_type] ?? item().media_type;
 		const discovered = () => new Date(item().discovered_at).toLocaleString();
 		const origin = computed(() => parseSearchResult(item()));
+		const published = () => publishedNames()[item().hash] ?? '';
 		// Row buttons act on their own release only, so their clicks must not reach the row selection handler
 		const blacklistBtn = {
 			onclick: (e: MouseEvent) => {
@@ -114,6 +117,11 @@ const FeedRows = componentList<IndexerFeedItem, FeedRowProps>(
 			nodes: {
 				nameCol: {},
 				nameText: { inner: () => item().name, title: () => item().hash },
+				publishedName: {
+					inner: () => `→ ${published()}`,
+					title: () => `Sonarr/Radarr are told this name instead (see Release Name Tweaks in Settings): ${published()}`,
+					style: { display: () => (published() ? '' : 'none') },
+				},
 				mobileInfo: {
 					nodes: {
 						mobType: { inner: type },
@@ -166,6 +174,7 @@ export const IndexerFeedView = component(() => {
 	const wanted = signal<WantedListResponse | null>(null);
 	// Feed listing
 	const items = signal<IndexerFeedItem[]>([]);
+	const publishedNames = signal<Record<string, string>>({});
 	const total = signal(0);
 	const offset = signal(0);
 	const typeFilter = signal('');
@@ -192,6 +201,7 @@ export const IndexerFeedView = component(() => {
 			limit: PAGE_SIZE,
 		});
 		items.set(res.items);
+		publishedNames.set(res.publishedNames ?? {});
 		total.set(res.total);
 		// The page vanished under us (items removed, filter narrowed): step back to the last one
 		if (res.items.length === 0 && res.total > 0 && res.offset >= res.total) {
@@ -492,7 +502,7 @@ export const IndexerFeedView = component(() => {
 					const filtered = typeFilter.get() !== '' || search.get().trim() !== '' || jobFilter.get() !== null;
 					return tpl.noItemsRow({ nodes: { noItemsText: { inner: filtered ? 'No releases match the current filters.' : 'The feed is empty.' } } });
 				}
-				return FeedRows(items, { mgr: feedMgr, onBlacklist: blacklistItems, onRemove: removeItems });
+				return FeedRows(items, { mgr: feedMgr, publishedNames: () => publishedNames.get(), onBlacklist: blacklistItems, onRemove: removeItems });
 			},
 		},
 

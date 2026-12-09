@@ -1,0 +1,121 @@
+/* The dialogs of the Release Name Tweaks settings block (NameTweaksManagerDialog, CustomTweakDialog) */
+.name-tweaks-dialog {
+	display: flex;
+	flex-direction: column;
+	gap: 8px;
+
+	.tweaks-intro {
+		display: flex;
+		align-items: center;
+		gap: 8px;
+	}
+
+	.tweaks-intro .tweaks-note {
+		flex: 1;
+	}
+
+	.tweaks-note {
+		font-size: 0.85em;
+		opacity: 0.8;
+	}
+
+	.tweak-col {
+		white-space: normal;
+		padding-top: 3px;
+		padding-bottom: 3px;
+	}
+
+	.tweak-name {
+		font-weight: bold;
+	}
+
+	.tweak-disabled .tweak-name,
+	.tweak-disabled .tweak-detail {
+		opacity: 0.55;
+	}
+
+	.tweak-detail {
+		font-size: 0.85em;
+		opacity: 0.8;
+		overflow-wrap: anywhere;
+	}
+
+	.tweak-detail.tweak-detail-code {
+		font-family: monospace;
+	}
+
+	.tweaks-tester {
+		margin: 0;
+		padding: 8px 10px;
+	}
+
+	.tweaks-tester-fields {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 5px 12px;
+	}
+
+	.tweaks-tester-name {
+		flex: 1 1 100%;
+	}
+
+	.tweaks-test-output {
+		margin-top: 6px;
+		font-size: 0.9em;
+		display: flex;
+		flex-direction: column;
+		gap: 2px;
+	}
+
+	.tweaks-test-step,
+	.tweaks-test-result {
+		display: flex;
+		gap: 8px;
+		overflow-wrap: anywhere;
+	}
+
+	.tweaks-test-tweak {
+		flex: 0 0 260px;
+		max-width: 40%;
+		opacity: 0.8;
+	}
+
+	.tweaks-test-result {
+		font-weight: bold;
+	}
+
+	.tweaks-test-step > span:last-child,
+	.tweaks-test-result > span:last-child {
+		font-family: monospace;
+	}
+
+	.tweaks-test-message {
+		font-style: italic;
+	}
+
+	/* The explanation of a custom tweak */
+	&.tweaks-text {
+		line-height: 1.5;
+	}
+
+	.tweaks-steps {
+		margin: 0;
+		padding-left: 22px;
+	}
+
+	.tweaks-code {
+		margin: 0;
+		padding: 4px 6px;
+		font-family: monospace;
+		white-space: pre-wrap;
+		overflow-wrap: anywhere;
+		border: 1px solid currentColor;
+		border-radius: 3px;
+		opacity: 0.9;
+	}
+
+	.tweaks-warning {
+		color: #d9822b;
+	}
+}

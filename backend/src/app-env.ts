@@ -39,6 +39,8 @@ export interface AppConfig {
 	databasePath: string;
 	/** What the Telegram feature persists (the indexer database with the account and the chats index): `telegram/` inside dataDir. */
 	telegramDir: string;
+	/** Custom name tweak scripts (`*.js`, see services/nametweaks): `name-tweaks/` inside dataDir. */
+	nameTweaksDir: string;
 	auth: {
 		username?: string;
 		password?: string;
@@ -182,6 +184,7 @@ function loadConfig(): AppConfig {
 		dataDir,
 		databasePath: legacyDatabasePath ?? path.join(dataDir, 'mularr.db'),
 		telegramDir: path.join(dataDir, 'telegram'),
+		nameTweaksDir: path.join(dataDir, 'name-tweaks'),
 		auth: {
 			username: envString('AUTH_USERNAME'),
 			password: envString('AUTH_PASSWORD'),

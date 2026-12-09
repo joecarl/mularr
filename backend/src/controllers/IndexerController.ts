@@ -2,8 +2,10 @@ import { Request, Response } from 'express';
 import { container } from '../services/container/ServiceContainer';
 import { eD2kLinkToFakeMagnet, hashToFakeMagnet } from './qbittorrentMappings';
 import { MediaSearchService, MediaSearchResult } from '../services/mediaprovider';
-import { MainDB, type Extension, type IndexerFeedMediaType, type IndexerFeedRecord } from '../services/db/MainDB';
-import { expandApostrophes, filterByEpisode, hoistMovieYear, withMovieYear } from '../tools/releaseNameTools';
+import { MainDB, type Extension, type IndexerFeedMediaType } from '../services/db/MainDB';
+import { NameTweakService } from '../services/nametweaks/NameTweakService';
+import { feedRecordToRelease } from '../services/indexerfeed/feedRecords';
+import { expandApostrophes, filterByEpisode } from '../tools/releaseNameTools';
 import { toImdbId, type ArrApp } from '../services/arrsync/ArrApiClient';
 import { arrSearchProvidersFor, isArrExtensionType, parseArrConfig } from '../services/arrsync/ArrSyncService';
 import { parseEd2kLink } from '../tools/eD2kTools';
@@ -11,42 +13,6 @@ import { LoggerFactory } from '../services/logging/Logger';
 
 /** What renderRss needs from a release. pubDate defaults to now (live search results). */
 type RssItem = MediaSearchResult & { pubDate?: Date };
-
-/**
- * Year, catalogue title and IMDb id of the work a feed row was found for, read back from its search_result
- * snapshot (see IndexerFeedItem.search_result). The feed columns do not carry the first two, and a row written
- * before the providers reported them simply has none, which leaves this release name as it was.
- */
-function knownWork(searchResult: string | null): Pick<RssItem, 'type' | 'year' | 'title' | 'imdbId'> {
-	if (!searchResult) return {};
-	try {
-		const { type, year, title, imdbId } = JSON.parse(searchResult) as Partial<MediaSearchResult>;
-		return {
-			type: typeof type === 'string' ? type : undefined,
-			year: typeof year === 'number' ? year : undefined,
-			title: typeof title === 'string' ? title : undefined,
-			imdbId: typeof imdbId === 'string' ? imdbId : undefined,
-		};
-	} catch {
-		return {};
-	}
-}
-
-function feedRecordToRssItem(r: IndexerFeedRecord): RssItem {
-	const work = knownWork(r.search_result);
-	return {
-		name: r.name,
-		size: r.size,
-		hash: r.hash,
-		link: r.link ?? undefined,
-		sourceCount: r.source_count,
-		provider: r.provider,
-		pubDate: new Date(r.discovered_at),
-		...work,
-		// The id the *arr gave when they asked for the work outranks the one in the snapshot
-		imdbId: r.imdb_id ?? work.imdbId,
-	};
-}
 
 /** Providers in both lists, where an absent list stands for every provider (see SearchCriteria.providers). */
 function restrictProviders(providers: readonly string[] | undefined, selected: readonly string[] | undefined): readonly string[] | undefined {
@@ -82,6 +48,7 @@ export class IndexerController {
 	private readonly logger = LoggerFactory.create(this);
 	private readonly searchService = container.get(MediaSearchService);
 	private readonly db = container.get(MainDB);
+	private readonly nameTweaks = container.get(NameTweakService);
 
 	handle = async (req: Request, res: Response) => {
 		const { t, q, season, ep, offset, limit, cat, imdbid, rid, director, year, artist, album } = req.query;
@@ -120,7 +87,7 @@ export class IndexerController {
 				return this.handleRssSync(res, start, size, t, cat as string);
 			}
 
-			// Releases often drop apostrophes (e.g. "Widow's Bay" -> "Widows Bay").
+			// Releases often drop apostrophes (e.g. "Ana's Show" -> "Anas Show").
 			// Done here so every search type benefits.
 			let queryStr = expandApostrophes((q as string) || '');
 			const imdbId = toImdbId(imdbid);
@@ -177,7 +144,7 @@ export class IndexerController {
 		const mediaType: IndexerFeedMediaType | undefined = t === 'tvsearch' ? 'tv' : t === 'movie' ? 'movie' : undefined;
 		const total = t === 'music' ? 0 : this.db.countIndexerFeed({ mediaType });
 		if (total > 0) {
-			const items = this.db.getIndexerFeed({ mediaType }, start, size).map((r) => feedRecordToRssItem(r));
+			const items = this.db.getIndexerFeed({ mediaType }, start, size).map((r) => feedRecordToRelease(r));
 			this.logger.info(`RSS sync (${t}): returning ${items.length} feed item(s) (offset: ${start}, limit: ${size}, total: ${total})`);
 			return this.renderRss(res, items, cat, t, total);
 		}
@@ -213,8 +180,13 @@ export class IndexerController {
 	 */
 	private selectedProvidersFor(t: unknown, urlExtension?: Extension): readonly string[] | undefined {
 		if (urlExtension) return parseArrConfig(urlExtension.config)?.searchProviders;
-		const app: ArrApp | null = t === 'tvsearch' ? 'sonarr' : t === 'movie' ? 'radarr' : null;
+		const app = this.appOf(t);
 		return app ? arrSearchProvidersFor(this.db.getAllExtensions(), app) : undefined;
+	}
+
+	/** The app behind a Torznab action: Sonarr asks with tvsearch, Radarr with movie. Null for search and music. */
+	private appOf(t: unknown): ArrApp | null {
+		return t === 'tvsearch' ? 'sonarr' : t === 'movie' ? 'radarr' : null;
 	}
 
 	/**
@@ -271,19 +243,6 @@ export class IndexerController {
 	}
 
 	/**
-	 * The name the *arr should read for a release. Only a Radarr movie request (`t=movie`) is read as a movie,
-	 * and it gets its year moved in front of whatever the uploader put between it and the title
-	 * (hoistMovieYear) plus, when the file name carries no year at all, the title and year the catalogue knows
-	 * (withMovieYear). Sonarr matches a series by its season/episode marker, and moving the year out of
-	 * "Perdidos (Lost) (2004) 1x01.mkv" (to "Perdidos (2004) (Lost) 1x01.mkv") leaves it with a name it no
-	 * longer reads; a plain search is read by all three apps at once. Everything else is published as is.
-	 */
-	private publishTitle(item: RssItem, t?: string): string {
-		if (t !== 'movie' || item.type === 'series') return item.name;
-		return withMovieYear(hoistMovieYear(item.name), item.year, item.title);
-	}
-
-	/**
 	 * The `imdb` attribute of a release, when its id is known. Torznab carries the digits alone, without the
 	 * "tt" prefix: Radarr parses the number and Sonarr rebuilds the id from it with the prefix ("0133093" ->
 	 * "tt0133093"). Both then match the release to the work they asked for by id, whatever the name says.
@@ -294,22 +253,22 @@ export class IndexerController {
 	}
 
 	/**
-	 * `t` is the Torznab action of the request, which tells publishTitle whose parser will read the names;
-	 * `total` is the size of the whole result set when `results` is one page of it (feed paging).
+	 * `t` is the Torznab action of the request, which tells whose parser will read the names; `total` is the
+	 * size of the whole result set when `results` is one page of it (feed paging).
 	 */
 	private renderRss(res: Response, results: RssItem[], requestedCat?: string, t?: string, total: number = results.length) {
 		res.header('Content-Type', 'application/xml');
 
 		const category = requestedCat || '2000';
 		const offset = res.req.query.offset || '0';
+		// Sonarr and Radarr read the names the tweaks make of them (see NameTweakService); a plain search keeps them as they are
+		const app = this.appOf(t);
+		const q = typeof res.req.query.q === 'string' ? res.req.query.q : undefined;
+		const publish = app ? this.nameTweaks.publisherFor({ app, query: q }) : null;
 
 		let itemsXml = '';
 		for (const item of results) {
-			// Radarr's movie parser keeps everything before the first year as the movie title, so a file name
-			// that carries the director next to the year ("(Nick.Cassavetes,2009)") is matched to no movie at
-			// all and the release is rejected as Unknown Movie. The year is moved in front of it, see
-			// publishTitle; a name Radarr already reads right comes back untouched.
-			const title = this.escapeXml(this.publishTitle(item, t));
+			const title = this.escapeXml(publish ? publish(item) : item.name);
 			const hash = item.hash;
 			// Any ed2k link (aMule's own results, Hispashare's) travels whole so aMule can add it without a prior search
 			const link = item.link && parseEd2kLink(item.link) ? eD2kLinkToFakeMagnet(item.link) : hashToFakeMagnet(hash);
