@@ -40,6 +40,7 @@ services:
             # Gluetun integration will update the aMule ports automatically if GLUETUN_ENABLED is true (if using Gluetun)
             - GLUETUN_ENABLED=false
             - GLUETUN_API=http://localhost:8000/v1
+            - GLUETUN_API_KEY= # Only when the Gluetun role that allows Mularr's routes uses auth = "apikey" (see "Gluetun" in the README). Leave empty for a role with auth = "none".
             - GLUETUN_PORT_INDEX= # example: 0. When Gluetun forwards multiple ports, use this index of the "ports" array instead of the default "port" value. Leave empty to keep the default behavior.
 
             # Customize the incoming and temp directory directory if needed

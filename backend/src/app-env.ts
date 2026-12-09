@@ -71,6 +71,8 @@ export interface AppConfig {
 		enabled: boolean;
 		/** Control server base URL, without trailing slash. */
 		api: string;
+		/** Sent as the `X-API-Key` header, for a control server whose role for Mularr uses `apikey` auth; undefined sends no credentials. */
+		apiKey?: string;
 		/** Index into the `ports` array of the portforward response; undefined uses the single `port` value. */
 		portIndex?: number;
 	};
@@ -199,6 +201,7 @@ function loadConfig(): AppConfig {
 		gluetun: {
 			enabled: envBool('GLUETUN_ENABLED'),
 			api: (envString('GLUETUN_API') ?? 'http://localhost:8000/v1').replace(/\/$/, ''),
+			apiKey: envString('GLUETUN_API_KEY'),
 			portIndex: envInt('GLUETUN_PORT_INDEX'),
 		},
 		amule: {

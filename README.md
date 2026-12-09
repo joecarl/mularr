@@ -143,6 +143,21 @@ module.exports = (name, release) => {
 
 The API allows 250 requests per hour per token. Mularr caches identical searches for 15 minutes and stops background searches when fewer than 30 requests are left, keeping them for the ones you run yourself.
 
+## Gluetun
+
+When Mularr runs in the network of a [Gluetun](https://github.com/qdm12/gluetun) container (`network_mode: service:<gluetun-container>`), set `GLUETUN_ENABLED=true`: Mularr then watches the VPN status and keeps aMule on the port Gluetun forwards. It requires Gluetun v3.41.0 or later.
+
+Mularr reads both from Gluetun's [control server](https://github.com/qdm12/gluetun-wiki/blob/main/setup/advanced/control-server.md). Gluetun is making every route of that server private by default (its `latest` image already does), so allow the two routes Mularr uses in Gluetun's auth config, `/gluetun/auth/config.toml`:
+
+```toml
+[[roles]]
+name = "mularr"
+routes = ["GET /v1/vpn/status", "GET /v1/portforward"]
+auth = "none"
+```
+
+To protect them with an API key instead, give the role `auth = "apikey"` and `apikey = "<key>"`, and set `GLUETUN_API_KEY` to the same key in Mularr.
+
 ## Tech Stack
 
 Mularr is built primarily with TypeScript.

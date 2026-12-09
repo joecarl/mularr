@@ -51,6 +51,11 @@ export const CHANGELOG: ChangelogVersion[] = [
 				type: 'fix',
 				text: 'A finished download now shows its path in the queue of Sonarr, Radarr and Lidarr, so tools that read that queue, like Unpackerr, can find it; the path used to be missing until the import. They may take up to 10 minutes to notice the change after updating (testing the download client in their settings makes it immediate).',
 			},
+			{
+				id: 25,
+				type: 'improvement',
+				text: 'Gluetun: when its control server refuses the requests of Mularr, as recent Gluetun versions do until a role allows them, Mularr now says so in the log and keeps running, instead of restarting over and over as if Gluetun were down. The README shows the role to add in Gluetun, and the new GLUETUN_API_KEY setting is there for a role protected with an API key.',
+			},
 		],
 	},
 	{
