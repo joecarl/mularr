@@ -7,6 +7,7 @@ import { __APP_CONFIG__, __APP_MANIFEST__ } from './app-env';
 import { container } from './services/container/ServiceContainer';
 import { AppEvents } from './services/AppEvents';
 import { MainDB } from './services/db/MainDB';
+import { SettingsService } from './services/SettingsService';
 import { AmuleService } from './services/AmuleService';
 import { TelegramBotService } from './services/TelegramBotService';
 import { TelegramIndexerService } from './services/TelegramIndexerService';
@@ -28,6 +29,7 @@ import { qbittorrentRoutes } from './routes/qbittorrentRoutes';
 import { indexerRoutes } from './routes/indexerRoutes';
 import { indexerFeedRoutes } from './routes/indexerFeedRoutes';
 import { nameTweaksRoutes } from './routes/nameTweaksRoutes';
+import { settingsRoutes } from './routes/settingsRoutes';
 import { extensionsRoutes } from './routes/extensionsRoutes';
 import { telegramRoutes } from './routes/telegramRoutes';
 import { mediaProviderRoutes } from './routes/mediaProviderRoutes';
@@ -96,6 +98,9 @@ async function main() {
 	// Initialize Main DB (the mock one is wiped and reseeded on every start)
 	const mainDb = mockMode ? createMockDatabase(dbPath) : new MainDB(dbPath);
 	container.register(MainDB, mainDb);
+
+	// Initialize Settings Service
+	container.register(SettingsService, new SettingsService());
 
 	// Initialize Amule Service
 	const amuleService = mockMode ? new MockAmuleService() : new AmuleService();
@@ -190,6 +195,7 @@ async function main() {
 	app.use('/api/blacklist', withAuth(blacklistRoutes()));
 	app.use('/api/indexer-feed', withAuth(indexerFeedRoutes())); // Web UI view of the feed and the *arr wanted sync
 	app.use('/api/name-tweaks', withAuth(nameTweaksRoutes())); // Web UI management of the tweaks that rewrite release names for the *arr
+	app.use('/api/settings', withAuth(settingsRoutes()));
 
 	// -- Serve static files from the 'public' folder ------------------------------
 

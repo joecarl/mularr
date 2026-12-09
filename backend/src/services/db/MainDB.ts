@@ -170,6 +170,11 @@ export class MainDB {
 				id TEXT PRIMARY KEY,
 				enabled INTEGER NOT NULL
 			);
+
+			CREATE TABLE IF NOT EXISTS settings (
+				key TEXT PRIMARY KEY,
+				value TEXT NOT NULL
+			);
 		`);
 
 		this.migrate();
@@ -548,5 +553,17 @@ export class MainDB {
 
 	public deleteNameTweakState(id: string) {
 		this.db.prepare('DELETE FROM name_tweaks WHERE id = ?').run(id);
+	}
+
+	// ---------------------------------------------------------
+	// Settings
+	// ---------------------------------------------------------
+
+	public getSetting(key: string): string | undefined {
+		return this.db.prepare<[string], { value: string }>('SELECT value FROM settings WHERE key = ?').get(key)?.value;
+	}
+
+	public setSetting(key: string, value: string) {
+		this.db.prepare('INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value').run(key, value);
 	}
 }

@@ -48,6 +48,7 @@ export type {
 	NameTweakTestResponse,
 	NameTweakTestStep,
 } from '../../../backend/src/types/NameTweakTypes';
+export type { AppSettings, ArrRemovedFilesMode } from '../../../backend/src/types/SettingsTypes';
 export type { AuthStatus } from '../../../backend/src/types/AuthTypes';
 export type { DiskDir, DiskRole, DiskSpace } from '../../../backend/src/types/SystemTypes';
 

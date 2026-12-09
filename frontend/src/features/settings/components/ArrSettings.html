@@ -1,0 +1,11 @@
+<div class="settings-group" style="height: 100%;">
+	<div>When Sonarr or Radarr remove a finished download from Mularr, after importing it or because they discard
+		it, they ask for its file to be deleted too. Keeping it leaves the file in the downloads folder, where aMule
+		goes on sharing it.</div>
+	<div class="settings-separator"></div>
+	<label>On download removal:</label>
+	<select data-cb="removedFilesSelect" class="settings-input settings-input-full">
+		<option value="delete">Delete completely</option>
+		<option value="keep">Delete from list (keeps file on disk)</option>
+	</select>
+</div>

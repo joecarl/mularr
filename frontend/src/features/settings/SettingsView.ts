@@ -8,6 +8,7 @@ import { smartLoad } from '../../utils/scheduling';
 import { SharedDirsSettings } from './components/SharedDirsSettings';
 import { BlacklistSettings } from './components/BlacklistSettings';
 import { NameTweaksSettings } from './components/NameTweaksSettings';
+import { ArrSettings } from './components/ArrSettings';
 import tpl from './SettingsView.html';
 import './SettingsView.css';
 
@@ -306,5 +307,6 @@ export const SettingsView = component(() => {
 		}),
 		blacklistSection: BlacklistSettings(),
 		nameTweaksSection: NameTweaksSettings(),
+		arrSection: ArrSettings(),
 	});
 });

@@ -56,6 +56,11 @@ export const CHANGELOG: ChangelogVersion[] = [
 				type: 'improvement',
 				text: 'Gluetun: when its control server refuses the requests of Mularr, as recent Gluetun versions do until a role allows them, Mularr now says so in the log and keeps running, instead of restarting over and over as if Gluetun were down. The README shows the role to add in Gluetun, and the new GLUETUN_API_KEY setting is there for a role protected with an API key.',
 			},
+			{
+				id: 26,
+				type: 'feature',
+				text: 'A new Sonarr & Radarr block in the Settings chooses what happens to the file of a finished download when they remove the download from Mularr. They ask for the file to be deleted too, and that is still what happens by default; set to "Delete from list", only the download leaves the list and the file stays in the downloads folder, where aMule goes on sharing it.',
+			},
 		],
 	},
 	{

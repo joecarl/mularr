@@ -5,6 +5,7 @@ import { MediaProviderService } from '../services/mediaprovider';
 import { ExtensionsService } from '../services/ExtensionsService';
 import { AmuledService } from '../services/AmuledService';
 import { AuthService } from '../services/AuthService';
+import { SettingsService } from '../services/SettingsService';
 import { hashToBtih, extractFileRefFromMagnet, clientHashMatchesMularrHash, seedStats, parseShareLimit } from './qbittorrentMappings';
 import { LoggerFactory } from '../services/logging/Logger';
 import { __APP_CONFIG__ } from '../app-env';
@@ -19,6 +20,7 @@ export class QbittorrentController {
 	private readonly mediaProviderService = container.get(MediaProviderService);
 	private readonly extensionsService = container.get(ExtensionsService);
 	private readonly authService = container.get(AuthService);
+	private readonly settingsService = container.get(SettingsService);
 
 	// qBittorrent API: POST /api/v2/auth/login
 	login = async (req: Request, res: Response) => {
@@ -396,8 +398,11 @@ export class QbittorrentController {
 	deleteTorrent = async (req: Request, res: Response) => {
 		this.logger.debug('Delete torrent requested');
 		try {
-			const { hashes } = req.body;
+			const { hashes, deleteFiles } = req.body;
 			if (!hashes) return res.status(400).send('No hashes provided');
+
+			// Sonarr/Radarr send deleteFiles=true with every removal; the setting can overrule it
+			const keepFiles = !(deleteFiles === true || deleteFiles === 'true') || this.settingsService.get().arrRemovedFiles === 'keep';
 
 			const hashList = hashes.split('|');
 			// Resolve the btih(s) Sonarr sends back to transfer hashes, falling
@@ -407,7 +412,12 @@ export class QbittorrentController {
 			for (const hash of hashList) {
 				if (!hash) continue;
 				const match = transfers.list.find((t) => clientHashMatchesMularrHash(t.hash, hash));
-				await this.mediaProviderService.sendDownloadCommand(match?.hash ?? hash, 'cancel');
+				if (keepFiles && match?.hash && match.isCompleted) {
+					this.logger.info(`Removing the finished download from the list, keeping its file: ${match.name}`);
+					await this.mediaProviderService.clearCompletedTransfers([match.hash]);
+				} else {
+					await this.mediaProviderService.sendDownloadCommand(match?.hash ?? hash, 'cancel');
+				}
 			}
 			res.send('Ok.');
 		} catch (e: any) {
