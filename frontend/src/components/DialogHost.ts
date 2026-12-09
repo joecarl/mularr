@@ -1,4 +1,4 @@
-import { component, type Component } from 'chispa';
+import { component, type ChispaContent } from 'chispa';
 import tpl from './DialogHost.html';
 import '../styles/ui-modal.css';
 
@@ -6,7 +6,8 @@ export interface IDialogProps {
 	title: string;
 	width?: string;
 	onClose: () => void;
-	body: Component;
+	/** Called while the host is created, so what the content binds is released when the dialog closes. */
+	body: () => ChispaContent;
 }
 
 export const DialogHost = component<IDialogProps>(({ title, width, onClose, body }) => {
@@ -25,7 +26,7 @@ export const DialogHost = component<IDialogProps>(({ title, width, onClose, body
 			onclick: onClose,
 		},
 		content: {
-			inner: body,
+			inner: body(),
 		},
 	});
 });

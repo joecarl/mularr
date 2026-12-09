@@ -1,11 +1,11 @@
-import { type Component } from 'chispa';
+import { type ChispaContent } from 'chispa';
 import { DialogHost } from '../components/DialogHost';
 import { MessageDialog } from '../components/MessageDialog';
 
 export interface DialogCustomOptions {
 	title: string;
 	width?: string;
-	render: (close: () => void) => Component;
+	render: (close: () => void) => ChispaContent;
 	onClose?: () => void;
 }
 
@@ -62,7 +62,7 @@ export class DialogService {
 			title: options.title,
 			width: options.width,
 			onClose: close,
-			body: options.render(close),
+			body: () => options.render(close),
 		});
 
 		dialogInstance.mount(document.body);
