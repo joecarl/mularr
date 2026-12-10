@@ -48,6 +48,7 @@ export interface MediaTransfer {
 	isCompleted?: boolean;
 	progress?: number;
 	sourceCount?: number;
+	/** aMule download priority as the daemon reports it: 0 low, 1 normal, 2 high, plus 10 when automatic. Other providers: 0. */
 	priority?: number;
 	status?: string;
 	statusId?: number;

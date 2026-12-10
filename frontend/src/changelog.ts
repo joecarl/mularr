@@ -86,6 +86,11 @@ export const CHANGELOG: ChangelogVersion[] = [
 				type: 'improvement',
 				text: 'Seed limits are now on by default: a finished download keeps being shared until it reaches a ratio of 1 or 3 days go by, whichever comes first. Until then Sonarr/Radarr copy the file on import instead of moving it (a hardlink when their "Use Hardlinks instead of Copy" option applies). Set SEED_RATIO_LIMIT and SEED_TIME_LIMIT_MINUTES to 0 to have the file moved and the download removed right after import, as before.',
 			},
+			{
+				id: 32,
+				type: 'feature',
+				text: 'The priority of aMule downloads (Hispashare releases included) can be changed from the Transfers context menu: Low, Normal, High or Auto, for one download or the whole selection. The Priority column and the transfer details now read Low, Normal, High or "Auto (High)" instead of a number.',
+			},
 		],
 	},
 	{

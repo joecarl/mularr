@@ -16,6 +16,7 @@ import { TransferProgressBar } from './TransferProgressBar';
 import { formatSourcesSummary } from './sourcesSummary';
 import { LocalPrefsService } from '../../services/LocalPrefsService';
 import { statusMap } from './transferStatus';
+import { TRANSFER_PRIORITY_OPTIONS, priorityOption, formatPriority, hasSettablePriority } from './transferPriority';
 import tpl from './TransfersView.html';
 import './TransfersView.css';
 
@@ -97,6 +98,22 @@ async function buildContextMenuActions(t: Signal<MediaTransfer>, selectionMgr: R
 			const ok = await ctx.executeCommand(targetHashes, 'cancel');
 			if (ok) selectionMgr.clearSelection();
 		},
+	});
+
+	// ---- Priority (aMule only; the other selected transfers are left alone) ----
+	const prioTransfers = targetTransfers.filter(hasSettablePriority);
+	const prioHashes = prioTransfers.map((x) => x.hash!).filter(Boolean);
+	const prioOptions = new Set(prioTransfers.map(priorityOption));
+	actions.push({
+		label: 'Priority',
+		icon: '⇅',
+		disabled: prioHashes.length === 0,
+		submenu: TRANSFER_PRIORITY_OPTIONS.map((opt) => ({
+			label: opt.label,
+			// Marked only when every selected download already has it
+			checked: prioOptions.size === 1 && prioOptions.has(opt.value),
+			onClick: () => ctx.setPriority(prioHashes, opt.value),
+		})),
 	});
 
 	// ---- Category actions (read from in-memory signal — no API call) ----
@@ -244,7 +261,7 @@ export const TransfersRows = componentList<MediaTransfer, TransferListProps>(
 					}),
 				},
 				sourcesCol: { inner: () => formatSourcesSummary(t.get()) },
-				priorityCol: { inner: () => String(t.get().priority || 0) },
+				priorityCol: { inner: () => formatPriority(t.get()) },
 				statusCol: {
 					inner: () => {
 						const tfer = t.get();

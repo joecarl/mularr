@@ -121,6 +121,23 @@ export class TransfersContextService {
 	}
 
 	// ---------------------------------------------------------------------------
+	// Priority
+	// ---------------------------------------------------------------------------
+
+	/** Sets the download priority (aMule only: callers pass only aMule hashes). */
+	async setPriority(hashes: string[], priority: number): Promise<boolean> {
+		if (hashes.length === 0) return false;
+		try {
+			await Promise.all(hashes.map((h) => this.mediaApi.setDownloadPriority(h, priority)));
+			this.reload();
+			return true;
+		} catch (e: any) {
+			await this.dialogService.alert(e.message, 'Error');
+			return false;
+		}
+	}
+
+	// ---------------------------------------------------------------------------
 	// Blacklist
 	// ---------------------------------------------------------------------------
 

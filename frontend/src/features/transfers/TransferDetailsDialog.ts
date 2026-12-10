@@ -8,6 +8,7 @@ import { sourceInfoContent } from '../../utils/sourceInfo';
 import { TransferProgressBar } from './TransferProgressBar';
 import { formatSourcesSummary } from './sourcesSummary';
 import { statusMap } from './transferStatus';
+import { formatPriority } from './transferPriority';
 import tpl from './TransferDetailsDialog.html';
 import './TransfersView.css';
 
@@ -117,7 +118,7 @@ export const TransferDetailsDialog = component<TransferDetailsDialogProps>(({ tr
 		valSpeed: { inner: () => ((t.get().speed ?? 0) > 0 ? fbytes(t.get().speed) + '/s' : '-') },
 		valRemaining: { inner: () => formatRemaining(t.get().remaining, t.get().speed) },
 		valSources: { inner: () => formatSourcesSummary(t.get()) },
-		valPriority: { inner: () => String(t.get().priority ?? 0) },
+		valPriority: { inner: () => formatPriority(t.get()) },
 		valCategory: { inner: categoryLabel },
 		valSourceInfo: { inner: () => sourceInfoContent(t.get(), '-') },
 		valAddedOn: { inner: addedOnText },

@@ -1,5 +1,6 @@
 import * as fs from 'fs';
 import * as nodePath from 'path';
+import type { FilePriority } from 'amule-ec-client';
 import { __APP_CONFIG__ } from '../../app-env';
 import { container } from '../container/ServiceContainer';
 import { AmuleService } from '../AmuleService';
@@ -300,6 +301,15 @@ export class MediaProviderService {
 				else this.logger.error(`Error moving file ${srcPath} -> ${destPath}:`, e);
 			}
 		}
+		this.invalidateTransfers();
+	}
+
+	// ---- Priority (amule-specific) ---------------------------------------------
+
+	/** Change the download priority of an aMule download (Hispashare releases included: aMule downloads them). */
+	async setDownloadPriority(hashHex: string, priority: FilePriority): Promise<void> {
+		if (this.providerOf(hashHex).providerId !== 'amule') throw new Error('Only aMule downloads have a priority');
+		await this.amuleService.setFilePriority(hashHex, priority);
 		this.invalidateTransfers();
 	}
 

@@ -4,7 +4,7 @@
  * speeds and log lines then move with the wall clock so the UI looks alive while a screenshot is taken.
  */
 import path from 'path';
-import { FileStatus, PARTSIZE } from 'amule-ec-client';
+import { FilePriority, FileStatus, PARTSIZE } from 'amule-ec-client';
 import type { AmuleFile, AmuleServer, AmuleTransferringFile, AmuleUpDownClient, StatsResponse } from 'amule-ec-client';
 import { __APP_CONFIG__ } from '../app-env';
 import { CHUNK_STATUS, type ChunkInfo, type MediaCategory, type TransferSource, type TransferSourceNameCount } from '../types/MediaTypes';
@@ -62,6 +62,7 @@ export interface MockQueueEntry {
 	cruiseSpeed: number;
 	status: FileStatus;
 	stopped: boolean;
+	/** As the daemon reports it: the PR_* level, plus 10 when automatic (see setEntryPriority). */
 	priority: number;
 	sourceCount: number;
 	sources: TransferSource[];
@@ -421,6 +422,21 @@ export class MockWorld {
 		if (!entry || entry.status === FileStatus.COMPLETE) return;
 		entry.status = FileStatus.PAUSED;
 		entry.stopped = true;
+	}
+
+	/**
+	 * Stores the priority the way the daemon reports it (EC_TAG_PARTFILE_PRIO): the level, plus 10 when it is
+	 * automatic. Auto picks the level from the source count like aMule does: many sources, lower priority.
+	 */
+	setEntryPriority(hash: string, priority: FilePriority): void {
+		const entry = this.findQueueEntry(hash);
+		if (!entry) return;
+		if (priority !== FilePriority.AUTO) {
+			entry.priority = priority;
+			return;
+		}
+		const level = entry.sourceCount > 100 ? FilePriority.LOW : entry.sourceCount > 20 ? FilePriority.NORMAL : FilePriority.HIGH;
+		entry.priority = level + 10;
 	}
 
 	resumeEntry(hash: string): void {

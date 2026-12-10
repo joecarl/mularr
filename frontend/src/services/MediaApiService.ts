@@ -73,6 +73,14 @@ export class MediaApiService extends BaseApiService {
 		});
 	}
 
+	/** aMule downloads only: 0 low, 1 normal, 2 high, 5 auto. */
+	async setDownloadPriority(hash: string, priority: number): Promise<SuccessResponse> {
+		return this.request<SuccessResponse>('/download/set-priority', {
+			method: 'POST',
+			body: JSON.stringify({ hash, priority }),
+		});
+	}
+
 	// ---- Search ----------------------------------------------------------------
 
 	/** Providers a search reaches right now: aMule always, the others while their service is switched on. */

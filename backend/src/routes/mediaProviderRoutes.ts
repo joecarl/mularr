@@ -15,6 +15,7 @@ export const mediaProviderRoutes = () => {
 	router.post('/download/command', controller.downloadCommand);
 	router.get('/categories', controller.getCategories);
 	router.post('/download/set-category', controller.setFileCategory);
+	router.post('/download/set-priority', controller.setDownloadPriority);
 
 	return router;
 };

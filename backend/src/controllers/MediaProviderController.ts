@@ -1,4 +1,5 @@
 import { Request, Response } from 'express';
+import { FilePriority } from 'amule-ec-client';
 import { container } from '../services/container/ServiceContainer';
 import { MediaProviderService, MediaSearchService, UnknownSearchError } from '../services/mediaprovider';
 
@@ -103,7 +104,24 @@ export class MediaProviderController {
 			res.status(500).json({ error: e.message });
 		}
 	};
+
+	setDownloadPriority = async (req: Request, res: Response) => {
+		try {
+			const { hash, priority } = req.body;
+			if (!hash || !SETTABLE_PRIORITIES.includes(priority)) {
+				res.status(400).json({ error: 'Expected "hash" and "priority" (0=low, 1=normal, 2=high, 5=auto) in request body' });
+				return;
+			}
+			await this.service.setDownloadPriority(hash, priority);
+			res.json({ success: true });
+		} catch (e: any) {
+			res.status(500).json({ error: e.message });
+		}
+	};
 }
+
+/** The download priorities a user can pick, the same four aMule's own GUI offers. */
+const SETTABLE_PRIORITIES: unknown[] = [FilePriority.LOW, FilePriority.NORMAL, FilePriority.HIGH, FilePriority.AUTO];
 
 /** The `id` query parameter naming the search, as returned by startSearch. */
 function searchIdOf(req: Request): string {
