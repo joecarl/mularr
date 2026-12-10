@@ -96,6 +96,11 @@ export const CHANGELOG: ChangelogVersion[] = [
 				type: 'improvement',
 				text: 'Telegram now runs on teleproto, the maintained successor of the library used so far; the account stays signed in. Downloads are fetched in several parts at once, which is usually faster in total. When several run at once on an account without Premium, two or three of them advance at a time (the most recent first) and the others wait at 0 B/s for their turn; they used to advance all at once, more slowly.',
 			},
+			{
+				id: 34,
+				type: 'improvement',
+				text: 'Telegram: the Refresh List button of the chats table now asks Telegram for the chats of the account, so a channel joined or left from another app shows right away; it used to reload what Mularr already knew, and the change showed up with the next indexing cycle.',
+			},
 		],
 	},
 	{

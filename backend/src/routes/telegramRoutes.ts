@@ -14,6 +14,7 @@ export const telegramRoutes = () => {
 	router.put('/feed-enabled', controller.setFeedEnabled);
 
 	router.get('/chats', controller.getChats);
+	router.post('/chats/refresh', controller.refreshChats);
 	router.put('/chats/:chatId/indexing', controller.updateChatIndexing);
 	router.post('/chats/:chatId/index', controller.indexChatNow);
 	router.delete('/chats/:chatId/index', controller.clearChatIndex);

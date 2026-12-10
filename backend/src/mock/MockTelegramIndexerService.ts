@@ -101,6 +101,11 @@ export class MockTelegramIndexerService {
 		return this.world.getTelegramChatsOverview();
 	}
 
+	/** The simulated account always has the same chats, so there is nothing to read again. */
+	async refreshChats(): Promise<TelegramChatsResponse> {
+		return this.world.getTelegramChatsOverview();
+	}
+
 	setChatIndexing(chatId: string, enabled: boolean): void {
 		const chat = this.world.telegramChats.find((c) => c.id === chatId);
 		if (!chat) return;

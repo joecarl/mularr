@@ -150,6 +150,11 @@ export class TelegramApiService extends BaseApiService {
 		return this.request<TelegramChatsResponse>('/chats');
 	}
 
+	/** Has the backend read the account chats from Telegram now, instead of at its next cycle, and returns the list. */
+	async refreshChats(): Promise<TelegramChatsResponse> {
+		return this.request<TelegramChatsResponse>('/chats/refresh', { method: 'POST' });
+	}
+
 	/** Indexes the chat now instead of waiting for the next cycle (it must be enabled). */
 	async indexChatNow(chatId: string): Promise<{ success: boolean }> {
 		return this.request<{ success: boolean }>(`/chats/${chatId}/index`, { method: 'POST' });

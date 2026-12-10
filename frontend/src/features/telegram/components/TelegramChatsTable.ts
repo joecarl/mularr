@@ -64,6 +64,21 @@ export const TelegramChatsTable = component<TelegramChatsTableProps>(({ onError 
 		now.set(Date.now());
 	}, 'telegram-chats');
 
+	const refreshing = signal(false);
+
+	/** Asks Telegram for the account chats again, so the ones joined or left meanwhile show without waiting for the cycle. */
+	const refreshChats = async () => {
+		refreshing.set(true);
+		try {
+			data.set(await api.refreshChats());
+			now.set(Date.now());
+		} catch (e: any) {
+			onError(e.message || 'Error refreshing the chats');
+		} finally {
+			refreshing.set(false);
+		}
+	};
+
 	/** Runs an action on a chat and reloads the list; failures go to the host. */
 	const runAction = async (action: () => Promise<unknown>, errorText: string) => {
 		try {
@@ -175,7 +190,7 @@ export const TelegramChatsTable = component<TelegramChatsTableProps>(({ onError 
 		filterInput: { _ref: refBindInput(filterText) },
 		onlyIndexingCheck: { _ref: refBindCheckbox(onlyIndexing) },
 		mobileSortSelect: { _ref: refBindSelect(mgr.mobileSortValue, MOBILE_SORT_OPTIONS) },
-		btnRefresh: { onclick: loadChats },
+		btnRefresh: { onclick: refreshChats, disabled: refreshing },
 		columnsBtn: { onclick: (e) => columnsMenu.show(e.currentTarget as HTMLElement, columns) },
 		chatsTable: { _ref: (el) => columns.attach(el) },
 		thChat: { onclick: () => mgr.sort('title') },

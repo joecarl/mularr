@@ -95,6 +95,14 @@ export class TelegramController {
 		}
 	};
 
+	refreshChats = async (req: Request, res: Response) => {
+		try {
+			res.json(await this.service.refreshChats());
+		} catch (e: any) {
+			res.status(500).json({ error: e.message });
+		}
+	};
+
 	indexChatNow = (req: Request, res: Response) => {
 		try {
 			const { chatId } = req.params;
