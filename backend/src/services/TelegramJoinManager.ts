@@ -1,5 +1,5 @@
-import { Api, TelegramClient, utils } from 'telegram';
-import { FloodWaitError, RPCError } from 'telegram/errors';
+import { Api, TelegramClient, utils } from 'teleproto';
+import { FloodWaitError, RPCError } from 'teleproto/errors';
 import { JoinQueueRow, TelegramIndexerDB } from './db/TelegramIndexerDB';
 import { AuthStatus } from './TelegramIndexerService';
 import { LoggerFactory } from './logging/Logger';
@@ -98,7 +98,11 @@ export interface JoinQueueStatus {
 	joiningId: number | null;
 }
 
-type AttemptOutcome = { status: 'joined'; chat: JoinedChat; alreadyMember: boolean } | { status: 'request_sent'; title: string | null };
+type AttemptOutcome =
+	| { status: 'joined'; chat: JoinedChat; alreadyMember: boolean }
+	| { status: 'request_sent'; title: string | null }
+	/** Telegram wants the join finished in a bot web view, which only an app can show. */
+	| { status: 'web_view' };
 
 /** Formats a FLOOD_WAIT delay for the queue note. */
 function describeWait(seconds: number): string {
@@ -243,9 +247,14 @@ export class TelegramJoinManager {
 				this.db.recordJoinAttempt(row.id, now, { status: 'joined', chat_id: chat.id, chat_title: chat.title, error: null, next_attempt_at: null });
 				this.logger.info(`${outcome.alreadyMember ? 'Already a member of' : 'Joined'} ${chat.title} (${chat.id})`);
 				this.onJoined(chat, row.index_on_join === 1);
-			} else {
+			} else if (outcome.status === 'request_sent') {
 				this.db.recordJoinAttempt(row.id, now, { status: 'request_sent', chat_title: outcome.title, error: null, next_attempt_at: null });
 				this.logger.info(`Join request sent for ${row.link}; an admin has to approve it`);
+			} else {
+				// Retrying would get the same answer, so the link fails for good
+				const error = 'Telegram asks to finish joining in a web view: join the chat from a Telegram app';
+				this.db.recordJoinAttempt(row.id, now, { status: 'failed', error, next_attempt_at: null });
+				this.logger.warn(`Could not join ${row.link}: Telegram asks to finish joining in a web view`);
 			}
 		} catch (err) {
 			if (err instanceof FloodWaitError) {
@@ -285,8 +294,9 @@ export class TelegramJoinManager {
 		if (!channel) throw new Error('The link does not point to a channel or group');
 		if (!channel.left) return { status: 'joined', chat: toJoinedChat(channel), alreadyMember: true };
 
-		const updates = await client.invoke(new Api.channels.JoinChannel({ channel: utils.getInputChannel(channel) }));
-		return { status: 'joined', chat: toJoinedChat(chatFromUpdates(updates) ?? channel), alreadyMember: false };
+		const result = await client.invoke(new Api.channels.JoinChannel({ channel: utils.getInputChannel(channel) }));
+		if (!(result instanceof Api.messages.ChatInviteJoinResultOk)) return { status: 'web_view' };
+		return { status: 'joined', chat: toJoinedChat(chatFromUpdates(result.updates) ?? channel), alreadyMember: false };
 	}
 
 	/**
@@ -298,8 +308,9 @@ export class TelegramJoinManager {
 		if (invite instanceof Api.ChatInviteAlready) return { status: 'joined', chat: toJoinedChat(invite.chat), alreadyMember: true };
 		const title = invite instanceof Api.ChatInvite ? invite.title : null;
 		try {
-			const updates = await client.invoke(new Api.messages.ImportChatInvite({ hash }));
-			const chat = chatFromUpdates(updates);
+			const result = await client.invoke(new Api.messages.ImportChatInvite({ hash }));
+			if (!(result instanceof Api.messages.ChatInviteJoinResultOk)) return { status: 'web_view' };
+			const chat = chatFromUpdates(result.updates);
 			if (!chat) throw new Error('Telegram did not return the joined chat');
 			return { status: 'joined', chat: toJoinedChat(chat), alreadyMember: false };
 		} catch (err) {

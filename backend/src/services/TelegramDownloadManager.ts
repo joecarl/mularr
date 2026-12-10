@@ -1,6 +1,6 @@
 import * as path from 'path';
 import * as fs from 'fs';
-import { Api, TelegramClient } from 'telegram';
+import { Api, TelegramClient } from 'teleproto';
 import { ActiveDownloadRow, TelegramIndexerDB } from './db/TelegramIndexerDB';
 import { MainDB } from './db/MainDB';
 import { AmuleService, getCatByName } from './AmuleService';
@@ -16,7 +16,7 @@ export function getDownloadableDocument(message: Api.Message): Api.Document | un
 	return message.media instanceof Api.MessageMediaDocument && message.media.document instanceof Api.Document ? message.media.document : undefined;
 }
 
-/** Fetches a single message by its ID from the specified chat. GramJS yields `undefined` (not an empty list) for a deleted message */
+/** Fetches a single message by its ID from the specified chat. teleproto yields `undefined` (not an empty list) for a deleted message */
 export async function getSingleMessage(client: TelegramClient, chatId: string, messageId: number): Promise<Api.Message | undefined> {
 	const messages = await client.getMessages(chatId, { ids: [messageId] });
 	return messages[0];
@@ -39,6 +39,8 @@ interface DownloadControl {
 	paused: boolean;
 	pausePromise: Promise<void> | null;
 	pauseResolve: (() => void) | null;
+	/** Closes the download iterator that is open, if any, without waiting for its next chunk. */
+	abort: AbortController | null;
 }
 
 export class TelegramDownloadDirectoryHelper {
@@ -194,6 +196,7 @@ export class TelegramDownloadManager {
 							paused: false,
 							pausePromise: null,
 							pauseResolve: null,
+							abort: null,
 						};
 						this.downloadControls.set(hash, control);
 						this.runIterDownload(hash, doc, outPath, fileName);
@@ -207,6 +210,7 @@ export class TelegramDownloadManager {
 					paused: false,
 					pausePromise: null,
 					pauseResolve: null,
+					abort: null,
 				};
 				this.downloadControls.set(hash, control);
 				this.runIterDownload(hash, doc, outPath, fileName);
@@ -276,6 +280,7 @@ export class TelegramDownloadManager {
 					paused: false,
 					pausePromise: null,
 					pauseResolve: null,
+					abort: null,
 				};
 				this.downloadControls.set(row.hash, ctrl);
 				this.runIterDownload(row.hash, doc, row.out_path, row.file_name);
@@ -303,6 +308,7 @@ export class TelegramDownloadManager {
 		control.pausePromise = new Promise<void>((resolve) => {
 			control.pauseResolve = resolve;
 		});
+		control.abort?.abort();
 		const status = this.activeDownloads.get(hash);
 		if (status) {
 			status.status = 'paused';
@@ -365,14 +371,18 @@ export class TelegramDownloadManager {
 		const queueIdx = this.downloadQueue.findIndex((q) => q.hash === hash);
 		if (queueIdx !== -1) {
 			this.downloadQueue.splice(queueIdx, 1);
-			this.activeDownloads.delete(hash);
-			this.telegramDb.removeActiveDownload(hash);
-			return;
+			// A paused download queued to resume has its loop waiting: it is stopped below like any other
+			if (!this.downloadControls.has(hash)) {
+				this.activeDownloads.delete(hash);
+				this.telegramDb.removeActiveDownload(hash);
+				return;
+			}
 		}
 
 		const control = this.downloadControls.get(hash);
 		if (control) {
 			control.cancelled = true;
+			control.abort?.abort();
 			// Unblock a paused loop so it exits cleanly
 			if (control.paused && control.pauseResolve) {
 				control.pauseResolve();
@@ -441,52 +451,59 @@ export class TelegramDownloadManager {
 
 			let downloadedBytes = offsetProgress;
 			let lastDbUpdate = Date.now();
+			let interrupted: boolean;
 
-			for await (const chunk of client.iterDownload({
-				file: fileLocation,
-				requestSize: 1024 * 1024, // 1MB per request for better throughput
-				fileSize: doc.size,
-				dcId: doc.dcId,
-				offset: doc.size.constructor(offsetProgress),
-			})) {
-				// Check cancellation before processing chunk
-				if (control.cancelled) {
-					this.logger.info(`Download cancelled: ${fileName}`);
-					break;
-				}
+			// A pause closes the iterator, which holds one of the library's download slots; a resume reopens it where it left off
+			do {
+				interrupted = false;
+				const abort = new AbortController();
+				control.abort = abort;
+				try {
+					for await (const chunk of client.iterDownload(fileLocation, {
+						requestSize: 512 * 1024, // with 1 MB parts a single download per data center would advance at a time without Premium
+						dcId: doc.dcId,
+						offset: downloadedBytes,
+						signal: abort.signal,
+					})) {
+						// The aborted iterator may still hand out chunks it had buffered
+						if (control.cancelled) break;
+						if (control.paused) {
+							interrupted = true;
+							break;
+						}
 
-				// Suspend iteration while paused
-				if (control.paused && control.pausePromise) {
-					await control.pausePromise;
-					// Status has been set back to 'downloading' by resumeDownload/processQueue before unblocking
-				}
+						fileStream.write(chunk as Buffer);
+						downloadedBytes += (chunk as Buffer).length;
 
-				// Re-check after potential resume
-				if (control.cancelled) break;
+						// Rolling speed & progress update
+						const now = Date.now();
+						const status = this.activeDownloads.get(hash);
+						if (status) {
+							if (status.lastUpdate && now - status.lastUpdate > 1000) {
+								const diffBytes = downloadedBytes - (status.lastBytes || 0);
+								const diffTime = (now - status.lastUpdate) / 1000;
+								status.speed = diffTime > 0 ? diffBytes / diffTime : 0;
+								status.lastUpdate = now;
+								status.lastBytes = downloadedBytes;
+							}
+							status.downloaded = downloadedBytes;
 
-				fileStream.write(chunk as Buffer);
-				downloadedBytes += (chunk as Buffer).length;
-
-				// Rolling speed & progress update
-				const now = Date.now();
-				const status = this.activeDownloads.get(hash);
-				if (status) {
-					if (status.lastUpdate && now - status.lastUpdate > 1000) {
-						const diffBytes = downloadedBytes - (status.lastBytes || 0);
-						const diffTime = (now - status.lastUpdate) / 1000;
-						status.speed = diffTime > 0 ? diffBytes / diffTime : 0;
-						status.lastUpdate = now;
-						status.lastBytes = downloadedBytes;
+							// Throttle DB updates (every 5 seconds)
+							if (now - lastDbUpdate > 5000) {
+								this.telegramDb.updateDownloadProgress(hash, downloadedBytes, 'downloading');
+								lastDbUpdate = now;
+							}
+						}
 					}
-					status.downloaded = downloadedBytes;
-
-					// Throttle DB updates (every 5 seconds)
-					if (now - lastDbUpdate > 5000) {
-						this.telegramDb.updateDownloadProgress(hash, downloadedBytes, 'downloading');
-						lastDbUpdate = now;
-					}
+				} catch (err) {
+					// Aborted by pauseDownload or cancelDownload; anything else is a real error
+					if (!abort.signal.aborted) throw err;
+					interrupted = true;
 				}
-			}
+
+				// Status has been set back to 'downloading' by resumeDownload/processQueue before unblocking
+				if (interrupted && control.pausePromise) await control.pausePromise;
+			} while (interrupted && !control.cancelled);
 
 			await new Promise<void>((resolve, reject) => {
 				fileStream!.end((err?: Error | null) => {
@@ -496,6 +513,7 @@ export class TelegramDownloadManager {
 			});
 
 			if (control.cancelled) {
+				this.logger.info(`Download cancelled: ${fileName}`);
 				try {
 					fs.unlinkSync(outPath);
 				} catch {

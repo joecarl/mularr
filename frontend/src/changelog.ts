@@ -91,6 +91,11 @@ export const CHANGELOG: ChangelogVersion[] = [
 				type: 'feature',
 				text: 'The priority of aMule downloads (Hispashare releases included) can be changed from the Transfers context menu: Low, Normal, High or Auto, for one download or the whole selection. The Priority column and the transfer details now read Low, Normal, High or "Auto (High)" instead of a number.',
 			},
+			{
+				id: 33,
+				type: 'improvement',
+				text: 'Telegram now runs on teleproto, the maintained successor of the library used so far; the account stays signed in. Downloads are fetched in several parts at once, which is usually faster in total. When several run at once on an account without Premium, two or three of them advance at a time (the most recent first) and the others wait at 0 B/s for their turn; they used to advance all at once, more slowly.',
+			},
 		],
 	},
 	{

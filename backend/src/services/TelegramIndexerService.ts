@@ -1,10 +1,9 @@
 import * as fs from 'fs';
 import * as path from 'path';
-import { Api, TelegramClient } from 'telegram';
-import { StringSession } from 'telegram/sessions';
-import { Logger } from 'telegram/extensions';
-import { FloodWaitError } from 'telegram/errors/RPCErrorList';
-import { Dialog } from 'telegram/tl/custom/dialog';
+import { Api, TelegramClient } from 'teleproto';
+import { StringSession } from 'teleproto/sessions';
+import { FloodWaitError } from 'teleproto/errors/RPCErrorList';
+import { Dialog } from 'teleproto/tl/custom/dialog';
 import { container } from './container/ServiceContainer';
 import { ChatOverview, MessageInput, MessageRow, TelegramIndexerDB } from './db/TelegramIndexerDB';
 import { MainDB } from './db/MainDB';
@@ -526,8 +525,8 @@ export class TelegramIndexerService {
 			try {
 				const result = (await this.fetchWithFloodWait(() =>
 					this.client!.invoke(
-						new Api.channels.GetForumTopics({
-							channel: entity,
+						new Api.messages.GetForumTopics({
+							peer: entity,
 							limit: PAGE,
 							offsetDate,
 							offsetId,
@@ -670,7 +669,7 @@ export class TelegramIndexerService {
 			hasMedia = true;
 			mediaType = msg.media.className;
 
-			// Safe casting or type checking would be better, but for GramJS explicit types we can do check:
+			// Safe casting or type checking would be better, but for teleproto explicit types we can do check:
 			if (msg.media.className === 'MessageMediaDocument' && 'document' in msg.media) {
 				const doc = msg.media.document;
 				if (doc instanceof Api.Document) {
@@ -820,7 +819,7 @@ export class TelegramIndexerService {
 		const missing: MessageRow[] = [];
 		for (const [chatId, chatRows] of byChat) {
 			try {
-				// GramJS batches ids 100 per request and yields `undefined` for deleted messages
+				// teleproto batches ids 100 per request and yields `undefined` for deleted messages
 				const messages = await this.client.getMessages(chatId, { ids: chatRows.map((r) => r.message_id) });
 				const available = new Set<number>();
 				for (const msg of messages as Array<Api.Message | undefined>) {

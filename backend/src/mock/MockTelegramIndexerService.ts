@@ -1,5 +1,5 @@
-import { Api } from 'telegram';
-import { returnBigInt } from 'telegram/Helpers';
+import { Api } from 'teleproto';
+import { returnBigInt } from 'teleproto/Helpers';
 import type { JoinQueueRow, MessageRow, TelegramAccount } from '../services/db/TelegramIndexerDB';
 import type { DownloadStatus } from '../services/TelegramDownloadManager';
 import type { JoinQueueStatus } from '../services/TelegramJoinManager';
