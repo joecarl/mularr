@@ -44,7 +44,7 @@ export const CHANGELOG: ChangelogVersion[] = [
 			{
 				id: 23,
 				type: 'feature',
-				text: 'Release name tweaks: a new block in the Settings lists the rewrites Mularr applies to the release names Sonarr and Radarr read, each with its own switch, and lets you add your own as scripts. It includes a new one for Sonarr, off by default, for file names that start with the episode number ("1x01 - Title.mkv").',
+				text: 'Release name tweaks: a new block in the Settings lists the rewrites Mularr applies to the release names Sonarr and Radarr read, each with its own switch, and lets you add your own as scripts. Two for Radarr, on by default, put the year right after the movie title, or take it from the Hispashare catalogue when the name has none; one for Sonarr, off by default, is for file names that start with the episode number ("1x01 - Title.mkv").',
 			},
 			{
 				id: 24,
@@ -64,12 +64,27 @@ export const CHANGELOG: ChangelogVersion[] = [
 			{
 				id: 27,
 				type: 'feature',
-				text: 'Files that aMule finds under several names: the Search view marks them with a [+] box next to the name, which unfolds a row for each of the other names with its sources, and Sonarr/Radarr are now offered every name as a release of its own, so they can pick the one that says most about the release (quality, languages, codec) instead of getting only the most shared one. Whichever they grab is the same file, downloaded under that name. The new "Files with several names" option in the Sonarr & Radarr block of the Settings goes back to offering the most shared name alone.',
+				text: 'Files that aMule finds under several names: the Search view marks them with a [+] box that unfolds a row for each of the other names, and Sonarr/Radarr are offered every name as a release of its own, so they can pick the one that says most about the release. The new "Files with several names" option in the Sonarr & Radarr block of the Settings goes back to offering the most shared name alone.',
 			},
 			{
 				id: 28,
 				type: 'improvement',
 				text: 'Settings: Apply and Cancel are enabled only when there are changes to save or discard, and aMule restarts only when its own configuration is among them.',
+			},
+			{
+				id: 29,
+				type: 'improvement',
+				text: 'The releases offered to Sonarr and Radarr now carry the IMDb id of the movie or series when Mularr knows it, so they can match a release by id and not only by its name.',
+			},
+			{
+				id: 30,
+				type: 'fix',
+				text: 'Sonarr/Radarr no longer lose the connection with Mularr a week after logging in with username and password: when their session expires they now log in again by themselves, instead of failing until they are restarted.',
+			},
+			{
+				id: 31,
+				type: 'improvement',
+				text: 'Seed limits are now on by default: a finished download keeps being shared until it reaches a ratio of 1 or 3 days go by, whichever comes first. Until then Sonarr/Radarr copy the file on import instead of moving it (a hardlink when their "Use Hardlinks instead of Copy" option applies). Set SEED_RATIO_LIMIT and SEED_TIME_LIMIT_MINUTES to 0 to have the file moved and the download removed right after import, as before.',
 			},
 		],
 	},
