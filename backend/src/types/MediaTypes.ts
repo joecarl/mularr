@@ -110,8 +110,17 @@ export interface MediaTransfersResponse {
 export const SEARCH_PROVIDER_IDS = ['amule', 'telegram', 'hispashare'] as const;
 export type SearchProviderId = (typeof SEARCH_PROVIDER_IDS)[number];
 
-export interface MediaSearchResult {
+/** Another name the same file is shared under. */
+export interface MediaAltName {
 	name: string;
+	sourceCount?: number;
+}
+
+export interface MediaSearchResult {
+	/** For a file shared under several names, the most shared one. */
+	name: string;
+	/** Its other names, most shared first. */
+	altNames?: MediaAltName[];
 	size: number;
 	hash: string;
 	link?: string;

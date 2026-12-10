@@ -10,7 +10,7 @@
 		"postinstall": "chispa-cli --compile-html"
 	},
 	"dependencies": {
-		"chispa": "^1.2.1",
+		"chispa": "^1.3.0",
 		"lucide-static": "^1.89.0"
 	},
 	"devDependencies": {

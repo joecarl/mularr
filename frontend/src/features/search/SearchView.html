@@ -66,6 +66,7 @@
 						style="max-width: 400px; text-overflow: ellipsis; overflow: hidden; white-space: nowrap;">
 						<div style="display: flex; align-items: center;">
 							<span data-cb="fileIcon" style="margin-right: 5px; font-size: 14px;"></span>
+							<span data-cb="altNamesToggle" class="search-alt-toggle" style="display: none;"></span>
 							<span data-cb="fileNameText"></span>
 						</div>
 
@@ -92,6 +93,25 @@
 					<td style="text-align: center;">
 						<button class="ui-btn" data-cb="downloadMiniBtn">Download</button>
 					</td>
+				</tr>
+				<tr data-cb="altNameRow">
+					<td data-cb="altNameCol" class="is-mobile-primary"
+						style="max-width: 400px; text-overflow: ellipsis; overflow: hidden; white-space: nowrap;">
+						<div style="display: flex; align-items: center;">
+							<!-- Hidden icon and box: the name lines up with the one of its result -->
+							<span data-cb="altNameIndent" style="margin-right: 5px; font-size: 14px; visibility: hidden;"></span>
+							<span class="search-alt-toggle" style="visibility: hidden;"></span>
+							<span data-cb="altNameText"></span>
+							<span data-cb="altNameMobSources" class="mobile-only" style="margin-left: 6px; color: #46d369;"></span>
+						</div>
+					</td>
+					<td></td>
+					<td></td>
+					<td></td>
+					<td data-cb="altNameSources" style="text-align: right;" title="Sources sharing it under this name"></td>
+					<td></td>
+					<td></td>
+					<td></td>
 				</tr>
 			</tbody>
 		</table>

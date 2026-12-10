@@ -72,6 +72,18 @@ const MOBILE_SORT_OPTIONS: { value: string; label: string; col: keyof MediaSearc
 	{ value: 'size-desc', label: 'Size ↓', col: 'size', dir: 'desc' },
 ];
 
+/** The row of one of the other names of a result, shown under it. */
+const altNameRow = (alt: NonNullable<MediaSearchResult['altNames']>[number]) =>
+	tpl.altNameRow({
+		nodes: {
+			altNameCol: { title: alt.name },
+			altNameIndent: { inner: getFileIcon(alt.name) },
+			altNameText: { inner: alt.name },
+			altNameMobSources: { inner: `${alt.sourceCount ?? 0}` },
+			altNameSources: { inner: `${alt.sourceCount ?? 0}` },
+		},
+	});
+
 interface ResultsRowsProps {
 	onDownload: (result: MediaSearchResult) => void;
 	downloadingHashes: Signal<Set<string>>;
@@ -86,6 +98,8 @@ const ResultsRows = componentList<MediaSearchResult, ResultsRowsProps>(
 		const onBlacklisted = props!.onBlacklisted;
 		const ctxMenu = inject(ContextMenuService);
 		const isSelected = computed(() => selectionMgr.selectedHashes.get().has(res.get().hash || ''));
+		const altNames = () => res.get().altNames ?? [];
+		const altNamesShown = signal(false);
 		const isDownloading = computed(() => downloadingHashes.get().has(res.get().hash || ''));
 		const isDisabled = computed(() => isDownloading.get() || res.get().downloadStatus === 1 || res.get().downloadStatus === 2);
 		const downloadBtnLabel = computed(() => {
@@ -95,13 +109,13 @@ const ResultsRows = componentList<MediaSearchResult, ResultsRowsProps>(
 			return 'Download';
 		});
 
-		return tpl.resultRow({
+		const row = tpl.resultRow({
 			classes: {
 				'status-downloaded': () => res.get().downloadStatus === 1,
 				'status-queued': () => res.get().downloadStatus === 2,
 				selected: isSelected,
 			},
-			oncontextmenu: (e: MouseEvent) => {
+			oncontextmenu: (e) => {
 				e.preventDefault();
 				const result = res.get();
 				const hash = result.hash;
@@ -111,7 +125,7 @@ const ResultsRows = componentList<MediaSearchResult, ResultsRowsProps>(
 				const actions = buildContextMenuActions(result, selectionMgr, l.get(), onBlacklisted);
 				ctxMenu.show(e, actions);
 			},
-			onclick: (e: MouseEvent) => {
+			onclick: (e) => {
 				const hash = res.get().hash;
 				if (!hash) return;
 				selectionMgr.handleRowSelection(e, hash, l.get());
@@ -120,6 +134,15 @@ const ResultsRows = componentList<MediaSearchResult, ResultsRowsProps>(
 				nameCol: { title: () => res.get().name },
 				fileIcon: { inner: () => getFileIcon(res.get().name) },
 				fileNameText: { inner: () => res.get().name },
+				altNamesToggle: {
+					style: { display: () => (altNames().length > 0 ? '' : 'none') },
+					classes: { open: altNamesShown },
+					title: () => `Also shared under ${altNames().length} other name${altNames().length === 1 ? '' : 's'}`,
+					onclick: (e) => {
+						e.stopPropagation();
+						altNamesShown.set(!altNamesShown.get());
+					},
+				},
 				mobileInfo: {
 					nodes: {
 						mobProviderIcon: {
@@ -129,7 +152,7 @@ const ResultsRows = componentList<MediaSearchResult, ResultsRowsProps>(
 						mobSize: { inner: () => fbytes(res.get().size) },
 						mobSources: { inner: () => (res.get().sourceCount ? `${res.get().sourceCount}` : '0') },
 						mobDownloadBtn: {
-							onclick: (e: MouseEvent) => {
+							onclick: (e) => {
 								e.stopPropagation();
 								onDownload(res.get());
 							},
@@ -154,7 +177,7 @@ const ResultsRows = componentList<MediaSearchResult, ResultsRowsProps>(
 				},
 				sourceInfoCol: { inner: () => sourceInfoContent(res.get()) },
 				downloadMiniBtn: {
-					onclick: (e: MouseEvent) => {
+					onclick: (e) => {
 						e.stopPropagation();
 						onDownload(res.get());
 					},
@@ -163,6 +186,9 @@ const ResultsRows = componentList<MediaSearchResult, ResultsRowsProps>(
 				},
 			},
 		});
+
+		// Unfolded, the result is followed by a row for each of its other names
+		return [row, () => (altNamesShown.get() ? altNames().map(altNameRow) : [])];
 	},
 	(r) => r.hash
 );

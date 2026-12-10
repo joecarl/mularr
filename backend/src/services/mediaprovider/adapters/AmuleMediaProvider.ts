@@ -106,6 +106,7 @@ export class AmuleMediaProvider implements IMediaProvider {
 			const result = await this.amuleService.getSearchResults();
 			return (result.list || []).map((f: any) => ({
 				name: f.name,
+				altNames: f.altNames,
 				size: f.size,
 				hash: f.hash,
 				link: f.link,

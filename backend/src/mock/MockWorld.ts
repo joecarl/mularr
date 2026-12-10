@@ -74,6 +74,7 @@ export interface MockQueueEntry {
 
 export interface MockSearchResult {
 	name: string;
+	altNames?: { name: string; sourceCount: number }[];
 	size: number;
 	hash: string;
 	link: string;
@@ -750,9 +751,20 @@ export class MockWorld {
 			const sourceCount = Math.max(1, Math.floor(this.rng.next() ** 2 * 900));
 			const hash = this.rng.hex(32);
 			const size = this.sizeFor(k);
-			results.push({ name, size, hash, link: buildEd2kLink(name, size, hash), sourceCount, completeSourceCount: this.rng.int(0, sourceCount), type: '' });
+			// One result in four is shared under other names too
+			const altNames = this.rng.chance(0.25) ? this.altNamesFor(k, query, name, sourceCount) : undefined;
+			const link = buildEd2kLink(name, size, hash);
+			results.push({ name, altNames, size, hash, link, sourceCount, completeSourceCount: this.rng.int(0, sourceCount), type: '' });
 		}
 		return results.sort((a, b) => b.sourceCount - a.sourceCount);
+	}
+
+	private altNamesFor(kind: SearchKind, query: string, name: string, sourceCount: number): MockSearchResult['altNames'] {
+		const names = new Set<string>();
+		for (let i = this.rng.int(1, 3); i > 0; i--) names.add(this.fillNameTemplate(this.rng.pick(F.SEARCH_TEMPLATES[kind]), query));
+		names.delete(name);
+		const altNames = [...names].map((alt) => ({ name: alt, sourceCount: this.rng.int(1, Math.max(1, Math.floor(sourceCount / 3))) }));
+		return altNames.length > 0 ? altNames.sort((a, b) => b.sourceCount - a.sourceCount) : undefined;
 	}
 
 	private fillNameTemplate(template: string, query: string): string {

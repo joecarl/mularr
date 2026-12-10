@@ -249,6 +249,7 @@ export class MockAmuleService {
 	async getSearchResults() {
 		const list = this.world.getSearchResults().map((r) => ({
 			name: r.name,
+			altNames: r.altNames,
 			size: r.size,
 			sourceCount: r.sourceCount,
 			completeSourceCount: r.completeSourceCount,

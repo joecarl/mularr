@@ -530,9 +530,15 @@ export class AmuleService {
 				const list = results.files.map((file) => {
 					const hash = file.hash.toString('hex');
 					const ed2k = buildEd2kLink(file.fileName, file.sizeFull, hash);
+					// The children include the name the file itself shows
+					const altNames = (file.children ?? [])
+						.filter((child) => child.fileName !== file.fileName)
+						.sort((a, b) => b.sourceCount - a.sourceCount)
+						.map((child) => ({ name: child.fileName, sourceCount: child.sourceCount }));
 
 					return {
 						name: file.fileName,
+						altNames: altNames.length > 0 ? altNames : undefined,
 						size: file.sizeFull,
 						sourceCount: file.sourceCount,
 						completeSourceCount: file.completeSourceCount,

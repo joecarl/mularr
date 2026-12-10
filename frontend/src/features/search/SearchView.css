@@ -26,7 +26,39 @@
 	color: #d93d00;
 }
 
+/* Tree box that unfolds the other names of a result: + folded, - unfolded */
+.search-alt-toggle {
+	flex: none;
+	box-sizing: border-box;
+	width: 9px;
+	height: 9px;
+	margin-right: 5px;
+	border: 1px solid color-mix(in srgb, var(--ui-text) 50%, var(--ui-input-bg));
+	background:
+		linear-gradient(var(--ui-text), var(--ui-text)) center / 5px 1px no-repeat,
+		linear-gradient(var(--ui-text), var(--ui-text)) center / 1px 5px no-repeat,
+		var(--ui-input-bg);
+	cursor: pointer;
+}
+
+.search-alt-toggle.open {
+	background:
+		linear-gradient(var(--ui-text), var(--ui-text)) center / 5px 1px no-repeat,
+		var(--ui-input-bg);
+}
+
 @media (max-width: 768px) {
+	/* A wider area to tap */
+	.search-alt-toggle {
+		position: relative;
+	}
+
+	.search-alt-toggle::after {
+		content: '';
+		position: absolute;
+		inset: -10px;
+	}
+
 	.search-progress-container {
 		width: 100% !important;
 	}
