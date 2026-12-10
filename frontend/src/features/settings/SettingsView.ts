@@ -1,5 +1,6 @@
 import { inject, component, signal, effect, refBindCheckbox, refBindInput, refBindSelect } from 'chispa';
-import { AmuleApiService, SharedDirectoryEntry } from '../../services/AmuleApiService';
+import { AmuleApiService } from '../../services/AmuleApiService';
+import { SettingsFormService } from '../../services/SettingsFormService';
 import { LocalPrefsService } from '../../services/LocalPrefsService';
 import { DialogService } from '../../services/DialogService';
 import { ChangelogService } from '../../services/ChangelogService';
@@ -14,6 +15,7 @@ import './SettingsView.css';
 
 export const SettingsView = component(() => {
 	const apiService = inject(AmuleApiService);
+	const form = inject(SettingsFormService);
 	const prefs = inject(LocalPrefsService);
 	const dialogService = inject(DialogService);
 	const changelogService = inject(ChangelogService);
@@ -42,51 +44,9 @@ export const SettingsView = component(() => {
 		changelogService.setShowOnStartup(showChangelogOnStartup.get());
 	});
 
-	const nick = signal('');
-	const tcpPort = signal('');
-	const udpPort = signal('');
-	const maxSources = signal('');
-	const maxConnections = signal('');
-	const maxConnectionsPerFiveSeconds = signal('');
-	const slotAllocation = signal('');
-	const queueSizePref = signal('');
-	const fileBufferSizePref = signal('');
-	const maxDownload = signal('');
-	const maxUpload = signal('');
-	const downloadCap = signal('');
-	const uploadCap = signal('');
-	const incomingDir = signal('');
-	const tempDir = signal('');
 	const restartingDaemon = signal(false);
-
-	const netEd2k = signal(true);
-	const netKad = signal(true);
-	const autoconnect = signal(true);
-	const reconnect = signal(true);
-	const upnp = signal(false);
-	const obfuscationRequested = signal(true);
-	const obfuscationRequired = signal(false);
-	const smartIdCheck = signal(true);
-	const ich = signal(true);
-	const allocateFullFile = signal(false);
-	const previewPrio = signal(false);
-	const ipFilterClients = signal(true);
-	const ipFilterServers = signal(true);
-	const filterLanIps = signal(true);
-	const paranoidFiltering = signal(true);
-	const ipFilterAutoLoad = signal(true);
-	const ipFilterUrl = signal('');
-	const filterLevel = signal('127');
-	const ipFilterSystem = signal(false);
-
 	const showSplash = signal(true);
 	const startMinimized = signal(false);
-
-	const lockedPorts = signal(false);
-	const lockedIncomingDir = signal(false);
-	const lockedTempDir = signal(false);
-	const lockedSharedDirs = signal(false);
-	const sharedDirs = signal<SharedDirectoryEntry[]>([]);
 
 	const amuleVersion = signal('');
 	const loadAmuleVersion = smartLoad(async () => {
@@ -95,64 +55,11 @@ export const SettingsView = component(() => {
 	}, 'amule-info');
 	loadAmuleVersion();
 
-	const loadConfig = async () => {
-		try {
-			const data = await apiService.getConfig();
-			if (data) {
-				const v = data;
-				nick.set(v.nick || '');
-				tcpPort.set(v.tcpPort || '');
-				udpPort.set(v.udpPort || '');
-				maxSources.set(v.maxSources || '');
-				maxConnections.set(v.maxConnections || '');
-				maxConnectionsPerFiveSeconds.set(v.maxConnectionsPerFiveSeconds || '');
-				slotAllocation.set(v.slotAllocation || '');
-				queueSizePref.set(v.queueSizePref || '');
-				fileBufferSizePref.set(v.fileBufferSizePref || '');
-				maxDownload.set(v.maxDownload || '');
-				maxUpload.set(v.maxUpload || '');
-				downloadCap.set(v.downloadCap || '');
-				uploadCap.set(v.uploadCap || '');
-				incomingDir.set(v.incomingDir || '');
-				tempDir.set(v.tempDir || '');
-				netEd2k.set(v.ed2k ?? true);
-				netKad.set(v.kad ?? true);
-				autoconnect.set(v.autoconnect ?? true);
-				reconnect.set(v.reconnect ?? true);
-				upnp.set(v.upnp ?? false);
-				obfuscationRequested.set(v.obfuscationRequested ?? true);
-				obfuscationRequired.set(v.obfuscationRequired ?? false);
-				smartIdCheck.set(v.smartIdCheck ?? true);
-				ich.set(v.ich ?? true);
-				allocateFullFile.set(v.allocateFullFile ?? false);
-				previewPrio.set(v.previewPrio ?? false);
-				ipFilterClients.set(v.ipFilterClients ?? true);
-				ipFilterServers.set(v.ipFilterServers ?? true);
-				filterLanIps.set(v.filterLanIps ?? true);
-				paranoidFiltering.set(v.paranoidFiltering ?? true);
-				ipFilterAutoLoad.set(v.ipFilterAutoLoad ?? true);
-				ipFilterUrl.set(v.ipFilterUrl || '');
-				filterLevel.set(v.filterLevel || '127');
-				ipFilterSystem.set(v.ipFilterSystem ?? false);
-				sharedDirs.set((v.sharedDirs || []).map((entry) => ({ path: entry.path || '', recursive: !!entry.recursive })));
-				lockedPorts.set(false);
-				lockedIncomingDir.set(false);
-				lockedTempDir.set(false);
-				lockedSharedDirs.set(false);
+	// The form outlives the view: load it again, dropping what was left unapplied
+	form.load();
 
-				if (v.lockedFields) {
-					lockedPorts.set(!!v.lockedFields.ports);
-					lockedIncomingDir.set(!!v.lockedFields.incomingDir);
-					lockedTempDir.set(!!v.lockedFields.tempDir);
-					lockedSharedDirs.set(!!v.lockedFields.sharedDirs);
-				}
-			}
-		} catch (e) {
-			console.error('Failed to load amule config', e);
-		}
-	};
-
-	loadConfig();
+	// Apply and Cancel have nothing to do without changes
+	const buttonsDisabled = () => form.applying.get() || !form.changed.get();
 
 	const handleNostalgiaClick = (e: MouseEvent) => {
 		e.preventDefault();
@@ -165,52 +72,52 @@ export const SettingsView = component(() => {
 		detailedTransferProgress: { _ref: refBindCheckbox(detailedTransferProgress) },
 		showChangelogOnStartup: { _ref: refBindCheckbox(showChangelogOnStartup) },
 		starBanner: { inner: StarBanner() },
-		nick: { _ref: refBindInput(nick) },
+		nick: { _ref: refBindInput(form.nick) },
 		tcpPort: {
-			disabled: lockedPorts,
-			_ref: refBindInput(tcpPort),
+			disabled: form.lockedPorts,
+			_ref: refBindInput(form.tcpPort),
 		},
 		udpPort: {
-			disabled: lockedPorts,
-			_ref: refBindInput(udpPort),
+			disabled: form.lockedPorts,
+			_ref: refBindInput(form.udpPort),
 		},
-		maxSources: { _ref: refBindInput(maxSources) },
-		maxConnections: { _ref: refBindInput(maxConnections) },
-		maxConnectionsPerFiveSeconds: { _ref: refBindInput(maxConnectionsPerFiveSeconds) },
-		slotAllocation: { _ref: refBindInput(slotAllocation) },
-		queueSizePref: { _ref: refBindInput(queueSizePref) },
-		fileBufferSizePref: { _ref: refBindInput(fileBufferSizePref) },
-		maxDownload: { _ref: refBindInput(maxDownload) },
-		maxUpload: { _ref: refBindInput(maxUpload) },
-		downloadCap: { _ref: refBindInput(downloadCap) },
-		uploadCap: { _ref: refBindInput(uploadCap) },
+		maxSources: { _ref: refBindInput(form.maxSources) },
+		maxConnections: { _ref: refBindInput(form.maxConnections) },
+		maxConnectionsPerFiveSeconds: { _ref: refBindInput(form.maxConnectionsPerFiveSeconds) },
+		slotAllocation: { _ref: refBindInput(form.slotAllocation) },
+		queueSizePref: { _ref: refBindInput(form.queueSizePref) },
+		fileBufferSizePref: { _ref: refBindInput(form.fileBufferSizePref) },
+		maxDownload: { _ref: refBindInput(form.maxDownload) },
+		maxUpload: { _ref: refBindInput(form.maxUpload) },
+		downloadCap: { _ref: refBindInput(form.downloadCap) },
+		uploadCap: { _ref: refBindInput(form.uploadCap) },
 		incomingDir: {
-			disabled: lockedIncomingDir,
-			_ref: refBindInput(incomingDir),
+			disabled: form.lockedIncomingDir,
+			_ref: refBindInput(form.incomingDir),
 		},
 		tempDir: {
-			disabled: lockedTempDir,
-			_ref: refBindInput(tempDir),
+			disabled: form.lockedTempDir,
+			_ref: refBindInput(form.tempDir),
 		},
-		netEd2k: { _ref: refBindCheckbox(netEd2k) },
-		netKad: { _ref: refBindCheckbox(netKad) },
-		autoconnect: { _ref: refBindCheckbox(autoconnect) },
-		reconnect: { _ref: refBindCheckbox(reconnect) },
-		upnp: { _ref: refBindCheckbox(upnp) },
-		obfuscationRequested: { _ref: refBindCheckbox(obfuscationRequested) },
-		obfuscationRequired: { _ref: refBindCheckbox(obfuscationRequired) },
-		smartIdCheck: { _ref: refBindCheckbox(smartIdCheck) },
-		ich: { _ref: refBindCheckbox(ich) },
-		allocateFullFile: { _ref: refBindCheckbox(allocateFullFile) },
-		previewPrio: { _ref: refBindCheckbox(previewPrio) },
-		ipFilterClients: { _ref: refBindCheckbox(ipFilterClients) },
-		ipFilterServers: { _ref: refBindCheckbox(ipFilterServers) },
-		filterLanIps: { _ref: refBindCheckbox(filterLanIps) },
-		paranoidFiltering: { _ref: refBindCheckbox(paranoidFiltering) },
-		ipFilterAutoLoad: { _ref: refBindCheckbox(ipFilterAutoLoad) },
-		ipFilterUrl: { _ref: refBindInput(ipFilterUrl) },
-		filterLevel: { _ref: refBindInput(filterLevel) },
-		ipFilterSystem: { _ref: refBindCheckbox(ipFilterSystem) },
+		netEd2k: { _ref: refBindCheckbox(form.netEd2k) },
+		netKad: { _ref: refBindCheckbox(form.netKad) },
+		autoconnect: { _ref: refBindCheckbox(form.autoconnect) },
+		reconnect: { _ref: refBindCheckbox(form.reconnect) },
+		upnp: { _ref: refBindCheckbox(form.upnp) },
+		obfuscationRequested: { _ref: refBindCheckbox(form.obfuscationRequested) },
+		obfuscationRequired: { _ref: refBindCheckbox(form.obfuscationRequired) },
+		smartIdCheck: { _ref: refBindCheckbox(form.smartIdCheck) },
+		ich: { _ref: refBindCheckbox(form.ich) },
+		allocateFullFile: { _ref: refBindCheckbox(form.allocateFullFile) },
+		previewPrio: { _ref: refBindCheckbox(form.previewPrio) },
+		ipFilterClients: { _ref: refBindCheckbox(form.ipFilterClients) },
+		ipFilterServers: { _ref: refBindCheckbox(form.ipFilterServers) },
+		filterLanIps: { _ref: refBindCheckbox(form.filterLanIps) },
+		paranoidFiltering: { _ref: refBindCheckbox(form.paranoidFiltering) },
+		ipFilterAutoLoad: { _ref: refBindCheckbox(form.ipFilterAutoLoad) },
+		ipFilterUrl: { _ref: refBindInput(form.ipFilterUrl) },
+		filterLevel: { _ref: refBindInput(form.filterLevel) },
+		ipFilterSystem: { _ref: refBindCheckbox(form.ipFilterSystem) },
 		showSplash: {
 			onclick: handleNostalgiaClick,
 			_ref: refBindCheckbox(showSplash),
@@ -235,76 +142,24 @@ export const SettingsView = component(() => {
 				}
 			},
 		},
-		applyBtn: {
-			onclick: async () => {
-				try {
-					await apiService.updateConfig({
-						nick: nick.get(),
-						tcpPort: tcpPort.get(),
-						udpPort: udpPort.get(),
-						maxSources: maxSources.get(),
-						maxConnections: maxConnections.get(),
-						maxConnectionsPerFiveSeconds: maxConnectionsPerFiveSeconds.get(),
-						slotAllocation: slotAllocation.get(),
-						queueSizePref: queueSizePref.get(),
-						fileBufferSizePref: fileBufferSizePref.get(),
-						downloadCap: downloadCap.get(),
-						uploadCap: uploadCap.get(),
-						maxDownload: maxDownload.get(),
-						maxUpload: maxUpload.get(),
-						incomingDir: incomingDir.get(),
-						tempDir: tempDir.get(),
-						ed2k: netEd2k.get(),
-						kad: netKad.get(),
-						autoconnect: autoconnect.get(),
-						reconnect: reconnect.get(),
-						upnp: upnp.get(),
-						obfuscationRequested: obfuscationRequested.get(),
-						obfuscationRequired: obfuscationRequired.get(),
-						smartIdCheck: smartIdCheck.get(),
-						ich: ich.get(),
-						allocateFullFile: allocateFullFile.get(),
-						previewPrio: previewPrio.get(),
-						ipFilterClients: ipFilterClients.get(),
-						ipFilterServers: ipFilterServers.get(),
-						filterLanIps: filterLanIps.get(),
-						paranoidFiltering: paranoidFiltering.get(),
-						ipFilterAutoLoad: ipFilterAutoLoad.get(),
-						ipFilterUrl: ipFilterUrl.get(),
-						filterLevel: filterLevel.get(),
-						ipFilterSystem: ipFilterSystem.get(),
-						sharedDirs: sharedDirs.get(),
-					});
-					await loadConfig();
-				} catch (e) {
-					console.error('Failed to update config', e);
-				}
-			},
-		},
-		cancelBtn: {
-			onclick: () => {
-				loadConfig();
-			},
-		},
+		applyBtn: { disabled: buttonsDisabled, onclick: () => form.apply() },
+		cancelBtn: { disabled: buttonsDisabled, onclick: () => form.load() },
 		lockedPortsInfo: {
 			style: {
-				display: () => (lockedPorts.get() ? '' : 'none'),
+				display: () => (form.lockedPorts.get() ? '' : 'none'),
 			},
 		},
 		lockedIncomingInfo: {
 			style: {
-				display: () => (lockedIncomingDir.get() ? '' : 'none'),
+				display: () => (form.lockedIncomingDir.get() ? '' : 'none'),
 			},
 		},
 		lockedTempInfo: {
 			style: {
-				display: () => (lockedTempDir.get() ? '' : 'none'),
+				display: () => (form.lockedTempDir.get() ? '' : 'none'),
 			},
 		},
-		sharedDirsSection: SharedDirsSettings({
-			sharedDirs,
-			isLocked: () => lockedSharedDirs.get(),
-		}),
+		sharedDirsSection: SharedDirsSettings(),
 		blacklistSection: BlacklistSettings(),
 		nameTweaksSection: NameTweaksSettings(),
 		arrSection: ArrSettings(),

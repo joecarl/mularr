@@ -1,7 +1,7 @@
 import { BaseApiService } from './BaseApiService';
 import type { AppSettings } from './apiTypes';
 
-export type { AppSettings, ArrRemovedFilesMode } from './apiTypes';
+export type { AppSettings, ArrReleaseNamesMode, ArrRemovedFilesMode } from './apiTypes';
 
 /** Mularr's own settings (aMule's go through AmuleApiService). */
 export class SettingsApiService extends BaseApiService {

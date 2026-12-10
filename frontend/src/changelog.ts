@@ -61,6 +61,16 @@ export const CHANGELOG: ChangelogVersion[] = [
 				type: 'feature',
 				text: 'A new Sonarr & Radarr block in the Settings chooses what happens to the file of a finished download when they remove the download from Mularr. They ask for the file to be deleted too, and that is still what happens by default; set to "Delete from list", only the download leaves the list and the file stays in the downloads folder, where aMule goes on sharing it.',
 			},
+			{
+				id: 27,
+				type: 'feature',
+				text: 'Files that aMule finds under several names: the Search view marks them with a [+] box next to the name, which unfolds a row for each of the other names with its sources, and Sonarr/Radarr are now offered every name as a release of its own, so they can pick the one that says most about the release (quality, languages, codec) instead of getting only the most shared one. Whichever they grab is the same file, downloaded under that name. The new "Files with several names" option in the Sonarr & Radarr block of the Settings goes back to offering the most shared name alone.',
+			},
+			{
+				id: 28,
+				type: 'improvement',
+				text: 'Settings: Apply and Cancel are enabled only when there are changes to save or discard, and aMule restarts only when its own configuration is among them.',
+			},
 		],
 	},
 	{

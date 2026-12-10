@@ -1,12 +1,13 @@
 import type { IndexerFeedRecord } from '../db/MainDB';
 import type { MediaSearchResult } from '../mediaprovider';
 
-/** What the provider's catalogue says about a feed row (type, year, title, IMDb id), from its search_result snapshot. */
-function catalogueData(searchResult: string | null): Pick<MediaSearchResult, 'type' | 'year' | 'title' | 'imdbId'> {
+/** What the search_result snapshot of a feed row adds to it: the provider's catalogue data and the file's other names. */
+function snapshotData(searchResult: string | null): Pick<MediaSearchResult, 'type' | 'year' | 'title' | 'imdbId' | 'altNames'> {
 	if (!searchResult) return {};
 	try {
-		const { type, year, title, imdbId } = JSON.parse(searchResult) as Partial<MediaSearchResult>;
+		const { type, year, title, imdbId, altNames } = JSON.parse(searchResult) as Partial<MediaSearchResult>;
 		return {
+			altNames: Array.isArray(altNames) ? altNames : undefined,
 			type: typeof type === 'string' ? type : undefined,
 			year: typeof year === 'number' ? year : undefined,
 			title: typeof title === 'string' ? title : undefined,
@@ -19,7 +20,7 @@ function catalogueData(searchResult: string | null): Pick<MediaSearchResult, 'ty
 
 /** A feed row as the release a search would have returned, with the moment it was discovered. */
 export function feedRecordToRelease(r: IndexerFeedRecord): MediaSearchResult & { pubDate: Date } {
-	const catalogue = catalogueData(r.search_result);
+	const snapshot = snapshotData(r.search_result);
 	return {
 		name: r.name,
 		size: r.size,
@@ -28,8 +29,8 @@ export function feedRecordToRelease(r: IndexerFeedRecord): MediaSearchResult & {
 		sourceCount: r.source_count,
 		provider: r.provider,
 		pubDate: new Date(r.discovered_at),
-		...catalogue,
+		...snapshot,
 		// The id the *arr gave when they asked for it outranks the one in the snapshot
-		imdbId: r.imdb_id ?? catalogue.imdbId,
+		imdbId: r.imdb_id ?? snapshot.imdbId,
 	};
 }

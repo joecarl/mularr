@@ -1,15 +1,12 @@
-import { component, inject, refBindCheckbox, refBindInput, signal, WritableSignal } from 'chispa';
-import { SharedDirectoryEntry } from '../../../services/AmuleApiService';
+import { component, inject, refBindCheckbox, refBindInput, signal } from 'chispa';
+import { SettingsFormService } from '../../../services/SettingsFormService';
 import { DialogService } from '../../../services/DialogService';
 import tpl from './SharedDirsSettings.html';
 
-export interface SharedDirsSettingsProps {
-	sharedDirs: WritableSignal<SharedDirectoryEntry[]>;
-	isLocked: () => boolean;
-}
-
-export const SharedDirsSettings = component<SharedDirsSettingsProps>(({ sharedDirs, isLocked }) => {
+export const SharedDirsSettings = component(() => {
 	const dialogService = inject(DialogService);
+	const { sharedDirs, lockedSharedDirs } = inject(SettingsFormService);
+	const isLocked = () => lockedSharedDirs.get();
 	const newPath = signal('');
 	const newRecursive = signal(true);
 

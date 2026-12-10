@@ -118,6 +118,10 @@ The extension also chooses which search providers that app uses, for the sync an
 
 Unlike eD2k, Telegram and Hispashare do report new releases, and Mularr can add them to the same feed: enable it in the **Hispashare** extension settings or with the **Indexer feed** toggle in the Telegram view. The **Indexer Feed** view shows the state of the feed.
 
+### Files with several names
+
+aMule often finds the same file under several names, and the most shared one is not always the one that says most about the release. Mularr offers each name to Sonarr/Radarr as a release of its own, so they pick the one they parse best; whichever they grab is the same file, downloaded under that name. To offer only the most shared name, change **Files with several names** in the **Sonarr & Radarr** block of the **Settings**.
+
 ### Release name tweaks
 
 Sonarr and Radarr reject the releases whose names they cannot parse. In **Settings**, the **Release Name Tweaks** block lets you switch on tweaks that rewrite the name they are given; the file itself keeps its name.

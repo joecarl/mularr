@@ -1,4 +1,7 @@
+import { createHash } from 'crypto';
 import type { IndexerFeedMediaType } from '../types/IndexerFeedTypes';
+import type { MediaSearchResult } from '../types/MediaTypes';
+import { buildEd2kLink, parseEd2kLink } from './eD2kTools';
 
 /**
  * Helpers to match eD2k release names against what Sonarr/Radarr ask for. Shared by the Torznab
@@ -60,4 +63,19 @@ export function releaseMatchesYear(name: string, year: number): boolean {
 export function expandApostrophes(query: string): string {
 	const stripped = query.replace(/['’]/g, '');
 	return stripped === query || stripped.trim() === '' ? query : `${query} OR ${stripped}`;
+}
+
+/** A result as one release per name it is shared under (see MediaSearchResult.altNames); the first is the result itself. */
+export function releasesByName<T extends MediaSearchResult>(result: T): (T & { guid?: string })[] {
+	const link = result.link ? parseEd2kLink(result.link) : null;
+	if (!link || !result.altNames) return [result];
+	const others = result.altNames.map(({ name }) => ({
+		...result,
+		name,
+		// The link carries the name: a grab of this release downloads the file under it
+		link: buildEd2kLink(name, link.size, link.hash),
+		// The same on every search; the first name keeps the hash as its guid
+		guid: `${result.hash}-${createHash('sha1').update(name).digest('hex').slice(0, 8)}`,
+	}));
+	return [result, ...others];
 }

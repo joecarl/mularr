@@ -4,15 +4,16 @@ import { eD2kLinkToFakeMagnet, hashToFakeMagnet } from './qbittorrentMappings';
 import { MediaSearchService, MediaSearchResult } from '../services/mediaprovider';
 import { MainDB, type Extension, type IndexerFeedMediaType } from '../services/db/MainDB';
 import { NameTweakService } from '../services/nametweaks/NameTweakService';
+import { SettingsService } from '../services/SettingsService';
 import { feedRecordToRelease } from '../services/indexerfeed/feedRecords';
-import { expandApostrophes, filterByEpisode } from '../tools/releaseNameTools';
+import { expandApostrophes, filterByEpisode, releasesByName } from '../tools/releaseNameTools';
 import { toImdbId, type ArrApp } from '../services/arrsync/ArrApiClient';
 import { arrSearchProvidersFor, isArrExtensionType, parseArrConfig } from '../services/arrsync/ArrSyncService';
 import { parseEd2kLink } from '../tools/eD2kTools';
 import { LoggerFactory } from '../services/logging/Logger';
 
-/** What renderRss needs from a release. pubDate defaults to now (live search results). */
-type RssItem = MediaSearchResult & { pubDate?: Date };
+/** What renderRss needs from a release. pubDate defaults to now (live search results), guid to the hash. */
+type RssItem = MediaSearchResult & { pubDate?: Date; guid?: string };
 
 /** Providers in both lists, where an absent list stands for every provider (see SearchCriteria.providers). */
 function restrictProviders(providers: readonly string[] | undefined, selected: readonly string[] | undefined): readonly string[] | undefined {
@@ -49,6 +50,7 @@ export class IndexerController {
 	private readonly searchService = container.get(MediaSearchService);
 	private readonly db = container.get(MainDB);
 	private readonly nameTweaks = container.get(NameTweakService);
+	private readonly settingsService = container.get(SettingsService);
 
 	handle = async (req: Request, res: Response) => {
 		const { t, q, season, ep, offset, limit, cat, imdbid, rid, director, year, artist, album } = req.query;
@@ -116,7 +118,7 @@ export class IndexerController {
 			}
 
 			try {
-				const results = await this.searchService.searchAndCollect({ query: queryStr, imdbId, providers });
+				const results = this.byName(await this.searchService.searchAndCollect({ query: queryStr, imdbId, providers }));
 
 				let list = epFilter ? filterByEpisode(results, epFilter.season, epFilter.ep) : results;
 
@@ -144,13 +146,18 @@ export class IndexerController {
 		const mediaType: IndexerFeedMediaType | undefined = t === 'tvsearch' ? 'tv' : t === 'movie' ? 'movie' : undefined;
 		const total = t === 'music' ? 0 : this.db.countIndexerFeed({ mediaType });
 		if (total > 0) {
-			const items = this.db.getIndexerFeed({ mediaType }, start, size).map((r) => feedRecordToRelease(r));
+			const items = this.byName(this.db.getIndexerFeed({ mediaType }, start, size).map((r) => feedRecordToRelease(r)));
 			this.logger.info(`RSS sync (${t}): returning ${items.length} feed item(s) (offset: ${start}, limit: ${size}, total: ${total})`);
 			return this.renderRss(res, items, cat, t, total);
 		}
 
 		this.logger.debug('No search terms provided (q/imdbid/artist/album) and the feed is empty — returning one fake item for compatibility');
 		return this.renderRss(res, EMPTY_FEED_PLACEHOLDER, cat, t);
+	}
+
+	/** One release per name of a file shared under several, unless the settings keep the most shared one alone. */
+	private byName(results: RssItem[]): RssItem[] {
+		return this.settingsService.get().arrReleaseNames === 'all' ? results.flatMap((r) => releasesByName(r)) : results;
 	}
 
 	/**
@@ -276,7 +283,7 @@ export class IndexerController {
 			itemsXml += `
     <item>
       <title>${title}</title>
-      <guid isPermaLink="false">${hash}</guid>
+      <guid isPermaLink="false">${item.guid ?? hash}</guid>
       <link>${downloadUrl}</link>
       <category>${category}</category>
       <pubDate>${(item.pubDate ?? new Date()).toUTCString()}</pubDate>
