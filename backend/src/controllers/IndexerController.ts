@@ -6,7 +6,7 @@ import { MainDB, type Extension, type IndexerFeedMediaType } from '../services/d
 import { NameTweakService } from '../services/nametweaks/NameTweakService';
 import { SettingsService } from '../services/SettingsService';
 import { feedRecordToRelease } from '../services/indexerfeed/feedRecords';
-import { expandApostrophes, filterByEpisode, releasesByName } from '../tools/releaseNameTools';
+import { expandApostrophes, filterByEpisode, filterBySeason, releasesByName } from '../tools/releaseNameTools';
 import { toImdbId, type ArrApp } from '../services/arrsync/ArrApiClient';
 import { arrSearchProvidersFor, isArrExtensionType, parseArrConfig } from '../services/arrsync/ArrSyncService';
 import { parseEd2kLink } from '../tools/eD2kTools';
@@ -21,6 +21,14 @@ function restrictProviders(providers: readonly string[] | undefined, selected: r
 	if (!selected) return providers;
 	return providers.filter((p) => selected.includes(p));
 }
+
+/**
+ * How long the results of a live search are kept for the pages that follow it. Sonarr and Radarr page through a
+ * full response (offset 0, 100, 200...) and wait for the last page before they show anything; without this every
+ * page ran the whole eD2k search again, one after the other since aMule runs one search at a time. A request
+ * for the same search inside this window also joins one still running instead of queueing another.
+ */
+const SEARCH_RESULTS_TTL_MS = 5 * 60 * 1000;
 
 const EMPTY_FEED_PLACEHOLDER: MediaSearchResult[] = [
 	{
@@ -51,6 +59,7 @@ export class IndexerController {
 	private readonly db = container.get(MainDB);
 	private readonly nameTweaks = container.get(NameTweakService);
 	private readonly settingsService = container.get(SettingsService);
+	private readonly recentSearches = new Map<string, { at: number; results: Promise<MediaSearchResult[]> }>();
 
 	handle = async (req: Request, res: Response) => {
 		const { t, q, season, ep, offset, limit, cat, imdbid, rid, director, year, artist, album } = req.query;
@@ -111,16 +120,16 @@ export class IndexerController {
 			}
 
 			// tvsearch: search by title alone, then filter names locally by
-			// season/ep (see filterByEpisode).
-			let epFilter: { season: number; ep: number } | undefined;
-			if (t === 'tvsearch' && typeof season === 'string' && typeof ep === 'string' && /^\d+$/.test(season) && /^\d+$/.test(ep)) {
-				epFilter = { season: parseInt(season, 10), ep: parseInt(ep, 10) };
-			}
+			// season/ep (see filterByEpisode) or by season alone (see filterBySeason).
+			const seasonNumber = t === 'tvsearch' && typeof season === 'string' && /^\d+$/.test(season) ? parseInt(season, 10) : undefined;
+			const epNumber = typeof ep === 'string' && /^\d+$/.test(ep) ? parseInt(ep, 10) : undefined;
 
 			try {
-				const results = this.byName(await this.searchService.searchAndCollect({ query: queryStr, imdbId, providers }));
+				const results = this.byName(await this.collectSearch(queryStr, imdbId, providers));
 
-				let list = epFilter ? filterByEpisode(results, epFilter.season, epFilter.ep) : results;
+				let list = results;
+				if (seasonNumber !== undefined && epNumber !== undefined) list = filterByEpisode(results, seasonNumber, epNumber);
+				else if (seasonNumber !== undefined) list = filterBySeason(results, seasonNumber);
 
 				// Apply offset and limit
 				const start = parseInt(offset as string) || 0;
@@ -153,6 +162,28 @@ export class IndexerController {
 
 		this.logger.debug('No search terms provided (q/imdbid/artist/album) and the feed is empty — returning one fake item for compatibility');
 		return this.renderRss(res, EMPTY_FEED_PLACEHOLDER, cat, t);
+	}
+
+	/**
+	 * The results of a live search, shared by the requests for the same search within SEARCH_RESULTS_TTL_MS: the
+	 * pages of one *arr search slice one result set, so they are also consistent with each other.
+	 */
+	private collectSearch(query: string, imdbId: string | null, providers: readonly string[] | undefined): Promise<MediaSearchResult[]> {
+		const now = Date.now();
+		for (const [key, entry] of this.recentSearches) {
+			if (now - entry.at > SEARCH_RESULTS_TTL_MS) this.recentSearches.delete(key);
+		}
+		const key = JSON.stringify([query.toLowerCase(), imdbId ?? null, providers ?? null]);
+		const cached = this.recentSearches.get(key);
+		if (cached) {
+			this.logger.debug(`Reusing the results of the search for ${query ? `"${query}"` : `IMDb id ${imdbId}`}`);
+			return cached.results;
+		}
+		const results = this.searchService.searchAndCollect({ query, imdbId, providers });
+		this.recentSearches.set(key, { at: now, results });
+		// A failed search is not kept: the next request runs it again.
+		results.catch(() => this.recentSearches.delete(key));
+		return results;
 	}
 
 	/** One release per name of a file shared under several, unless the settings keep the most shared one alone. */

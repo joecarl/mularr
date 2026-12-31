@@ -33,6 +33,25 @@ export function filterByEpisode<T extends { name: string }>(results: T[], season
 	return results.filter((r) => releaseMatchesEpisode(r.name, season, ep));
 }
 
+// A season marker on its own, as season packs carry it (Show.S02.1080p, Show S2 Complete).
+const SEASON_PATTERN = /\bs0*(\d+)\b/i;
+
+/** True when the release name belongs to the given season: an episode of it (S02E05, 2x05) or a season pack (S02). */
+export function releaseMatchesSeason(name: string, season: number): boolean {
+	const normalized = normalizeSeparators(name);
+	for (const pattern of [...EPISODE_PATTERNS, SEASON_PATTERN]) {
+		const m = normalized.match(pattern);
+		if (m && parseInt(m[1], 10) === season) {
+			return true;
+		}
+	}
+	return false;
+}
+
+export function filterBySeason<T extends { name: string }>(results: T[], season: number): T[] {
+	return results.filter((r) => releaseMatchesSeason(r.name, season));
+}
+
 /**
  * Feed category of a release nobody classified: an episode marker (S01E07, 1x07) makes it TV, anything else
  * is offered as a movie. The *arr parse the name themselves, so a wrong guess only means the release is
