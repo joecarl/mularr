@@ -9,4 +9,6 @@ export type ArrReleaseNamesMode = 'all' | 'most-shared';
 export interface AppSettings {
 	arrRemovedFiles: ArrRemovedFilesMode;
 	arrReleaseNames: ArrReleaseNamesMode;
+	/** Whether deleting an incomplete download via the qBittorrent API also blacklists its hash. */
+	arrBlacklistCancelledIncomplete: boolean;
 }

@@ -20,9 +20,11 @@ export class SettingsService {
 	get(): AppSettings {
 		const arrRemovedFiles = this.db.getSetting('arrRemovedFiles');
 		const arrReleaseNames = this.db.getSetting('arrReleaseNames');
+		const arrBlacklistCancelledIncomplete = this.db.getSetting('arrBlacklistCancelledIncomplete');
 		return {
 			arrRemovedFiles: isArrRemovedFilesMode(arrRemovedFiles) ? arrRemovedFiles : 'delete',
 			arrReleaseNames: isArrReleaseNamesMode(arrReleaseNames) ? arrReleaseNames : 'all',
+			arrBlacklistCancelledIncomplete: arrBlacklistCancelledIncomplete === 'true',
 		};
 	}
 
@@ -39,6 +41,12 @@ export class SettingsService {
 				throw new Error(`Invalid arrReleaseNames: expected one of ${ARR_RELEASE_NAMES_MODES.join(', ')}`);
 			}
 			this.db.setSetting('arrReleaseNames', changes.arrReleaseNames);
+		}
+		if (changes.arrBlacklistCancelledIncomplete !== undefined) {
+			if (typeof changes.arrBlacklistCancelledIncomplete !== 'boolean') {
+				throw new Error('Invalid arrBlacklistCancelledIncomplete: expected a boolean');
+			}
+			this.db.setSetting('arrBlacklistCancelledIncomplete', String(changes.arrBlacklistCancelledIncomplete));
 		}
 		return this.get();
 	}

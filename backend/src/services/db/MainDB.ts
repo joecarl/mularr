@@ -72,6 +72,8 @@ export interface IndexerFeedQuery {
 	search?: string;
 	/** Only releases found for this wanted title (see IndexerFeedRecord.job_key). */
 	jobKey?: string;
+	/** Exclude releases whose (hash, size) matches the blacklist (see blacklistEntryMatches). */
+	excludeBlacklisted?: boolean;
 }
 
 /**
@@ -483,6 +485,11 @@ export class MainDB {
 		if (search) {
 			conditions.push("name LIKE ? ESCAPE '\\'");
 			params.push(`%${search.replace(/[\\%_]/g, (c) => `\\${c}`)}%`);
+		}
+		if (query.excludeBlacklisted) {
+			conditions.push(
+				'NOT EXISTS (SELECT 1 FROM blacklist WHERE blacklist.hash = LOWER(indexer_feed.hash) AND (blacklist.size IS NULL OR blacklist.size = 0 OR indexer_feed.size = 0 OR blacklist.size = indexer_feed.size))'
+			);
 		}
 		return { where: conditions.length > 0 ? `WHERE ${conditions.join(' AND ')}` : '', params };
 	}
