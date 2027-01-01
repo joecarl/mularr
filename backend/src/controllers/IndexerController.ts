@@ -144,9 +144,10 @@ export class IndexerController {
 	private handleRssSync(res: Response, start: number, size: number, t?: string, cat?: string) {
 		// tvsearch/movie map to one media type; a plain search gets everything; music has no feed
 		const mediaType: IndexerFeedMediaType | undefined = t === 'tvsearch' ? 'tv' : t === 'movie' ? 'movie' : undefined;
-		const total = t === 'music' ? 0 : this.db.countIndexerFeed({ mediaType });
+		const feedQuery = { mediaType, excludeBlacklisted: true };
+		const total = t === 'music' ? 0 : this.db.countIndexerFeed(feedQuery);
 		if (total > 0) {
-			const items = this.byName(this.db.getIndexerFeed({ mediaType }, start, size).map((r) => feedRecordToRelease(r)));
+			const items = this.byName(this.db.getIndexerFeed(feedQuery, start, size).map((r) => feedRecordToRelease(r)));
 			this.logger.info(`RSS sync (${t}): returning ${items.length} feed item(s) (offset: ${start}, limit: ${size}, total: ${total})`);
 			return this.renderRss(res, items, cat, t, total);
 		}

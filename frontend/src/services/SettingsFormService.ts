@@ -72,6 +72,7 @@ export class SettingsFormService {
 	// Mularr's own settings
 	readonly arrRemovedFiles = signal<ArrRemovedFilesMode>('delete');
 	readonly arrReleaseNames = signal<ArrReleaseNamesMode>('all');
+	readonly arrBlacklistCancelledIncomplete = signal(false);
 
 	private readonly amulePart = formPart(() => this.currentConfig());
 	private readonly mularrPart = formPart(() => this.currentSettings());
@@ -150,12 +151,17 @@ export class SettingsFormService {
 	}
 
 	private currentSettings(): AppSettings {
-		return { arrRemovedFiles: this.arrRemovedFiles.get(), arrReleaseNames: this.arrReleaseNames.get() };
+		return {
+			arrRemovedFiles: this.arrRemovedFiles.get(),
+			arrReleaseNames: this.arrReleaseNames.get(),
+			arrBlacklistCancelledIncomplete: this.arrBlacklistCancelledIncomplete.get(),
+		};
 	}
 
 	private showSettings(settings: AppSettings) {
 		this.arrRemovedFiles.set(settings.arrRemovedFiles);
 		this.arrReleaseNames.set(settings.arrReleaseNames);
+		this.arrBlacklistCancelledIncomplete.set(settings.arrBlacklistCancelledIncomplete);
 		this.mularrPart.markSaved();
 	}
 

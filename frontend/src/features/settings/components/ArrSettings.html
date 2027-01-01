@@ -14,4 +14,11 @@
 	</select>
 	<div class="settings-info">aMule may find the same file under several names. Sonarr and Radarr can be offered
 		all of them, to pick the one they recognize best, or only the most shared one.</div>
+	<div class="settings-separator"></div>
+	<label class="settings-checkbox-label">
+		<input type="checkbox" data-cb="blacklistCancelledIncompleteCheckbox" />
+		Blacklist cancelled incomplete downloads
+	</label>
+	<div class="settings-info">When Sonarr, Radarr, or a queue manager removes an incomplete download, add its hash
+		to the blacklist so it is not offered again. Completed downloads are never blacklisted.</div>
 </div>

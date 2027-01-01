@@ -18,6 +18,76 @@ export function parseShareLimit(raw: unknown): number | null {
 }
 
 /**
+ * Maps a Mularr transfer to a qBittorrent torrent state string.
+ *
+ * Active downloads (statusId === 0, not completed, not stopped) report `stalledDL` when they have
+ * no active transfer (`speed <= 0`), matching qBittorrent's own semantics (`download_payload_rate == 0`)
+ * rather than requiring `sourceCount === 0`: eD2k files frequently retain partial or queued sources
+ * while stuck at 0 B/s indefinitely, and other providers (e.g. Telegram) report `sourceCount === 0`
+ * even while actively transferring.
+ */
+export function mapTransferToQbitState(t: Pick<MediaTransfer, 'statusId' | 'speed' | 'isCompleted' | 'stopped'>): string {
+	if (t.isCompleted || t.statusId === 9) {
+		// pausedUP, NOT uploading: both map to Sonarr's "Completed" so
+		// import fires, but only pausedUP/stoppedUP lets Sonarr remove
+		// the download after import (with Remove Completed Downloads on).
+		// 'uploading' reads as still seeding, so it's never removed.
+		// aMule keeps sharing the file regardless of what we report.
+		return 'pausedUP';
+	}
+	if (t.stopped) return 'pausedDL';
+	switch (t.statusId) {
+		case 0: // Downloading (aMule FileStatus.READY, Telegram 'downloading')
+			return (t.speed ?? 0) > 0 ? 'downloading' : 'stalledDL';
+		case 7: // Paused
+			return 'pausedDL';
+		case 3: // Hashing
+		case 2: // Waiting for Hash
+		case 10: // Allocating
+			return 'checkingDL';
+		case 4: // Error
+		case 5: // Insufficient Space
+			return 'error';
+		case 8: // Completing
+			return 'moving';
+		case 11: // Queued (e.g. Telegram waiting for a download slot)
+			return 'queuedDL';
+		default:
+			return 'downloading';
+	}
+}
+
+/**
+ * Converts a persisted timestamp (ISO 8601 string, SQLite UTC `YYYY-MM-DD HH:MM:SS` string, or Unix
+ * epoch in seconds/milliseconds) to integer Unix epoch seconds. Returns `fallback` when missing or
+ * unparseable (e.g. downloads added directly in aMule without a tracked timestamp).
+ */
+export function toUnixSeconds(timestamp: string | number | null | undefined, fallback: number): number {
+	if (timestamp === null || timestamp === undefined || timestamp === '') return fallback;
+
+	if (typeof timestamp === 'number') {
+		if (!Number.isFinite(timestamp) || timestamp <= 0) return fallback;
+		return Math.floor(timestamp >= 1e12 ? timestamp / 1000 : timestamp);
+	}
+
+	const trimmed = timestamp.trim();
+	if (!trimmed) return fallback;
+
+	if (/^\d+(\.\d+)?$/.test(trimmed)) {
+		const num = Number(trimmed);
+		if (!Number.isFinite(num) || num <= 0) return fallback;
+		return Math.floor(num >= 1e12 ? num / 1000 : num);
+	}
+
+	// SQLite CURRENT_TIMESTAMP emits UTC "YYYY-MM-DD HH:MM:SS" without a timezone suffix;
+	// normalize to ISO 8601 UTC so Date.parse does not interpret it as local time.
+	const normalized = /^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}(\.\d+)?$/.test(trimmed) ? `${trimmed.replace(' ', 'T')}Z` : trimmed;
+	const ms = Date.parse(normalized);
+	if (!Number.isFinite(ms) || ms <= 0) return fallback;
+	return Math.floor(ms / 1000);
+}
+
+/**
  * Seeding fields of a torrents/info entry, as Sonarr/Radarr read them to decide whether a finished
  * download may be removed (and, with it, whether they move or copy its file on import). They remove
  * when state is pausedUP/stoppedUP and a limit is reached: `ratio >= ratio_limit` when ratio_limit >= 0,

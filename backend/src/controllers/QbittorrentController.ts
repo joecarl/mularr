@@ -6,7 +6,18 @@ import { ExtensionsService } from '../services/ExtensionsService';
 import { AmuledService } from '../services/AmuledService';
 import { AuthService } from '../services/AuthService';
 import { SettingsService } from '../services/SettingsService';
-import { hashToBtih, extractFileRefFromMagnet, clientHashMatchesMularrHash, seedStats, parseShareLimit } from './qbittorrentMappings';
+import { MainDB } from '../services/db/MainDB';
+import { AppEvents } from '../services/AppEvents';
+import type { MediaTransfer } from '../types/MediaTypes';
+import {
+	hashToBtih,
+	extractFileRefFromMagnet,
+	clientHashMatchesMularrHash,
+	seedStats,
+	parseShareLimit,
+	mapTransferToQbitState,
+	toUnixSeconds,
+} from './qbittorrentMappings';
 import { LoggerFactory } from '../services/logging/Logger';
 import { __APP_CONFIG__ } from '../app-env';
 
@@ -21,6 +32,8 @@ export class QbittorrentController {
 	private readonly extensionsService = container.get(ExtensionsService);
 	private readonly authService = container.get(AuthService);
 	private readonly settingsService = container.get(SettingsService);
+	private readonly db = container.get(MainDB);
+	private readonly events = container.get(AppEvents);
 
 	// qBittorrent API: POST /api/v2/auth/login
 	login = async (req: Request, res: Response) => {
@@ -100,7 +113,7 @@ export class QbittorrentController {
 			const seed = seedStats(tr, __APP_CONFIG__.seeding);
 			const completedAt = tr.completedOn ? Date.parse(tr.completedOn) : NaN;
 			const properties = {
-				addition_date: 0,
+				addition_date: toUnixSeconds(tr.addedOn, 0),
 				comment: '',
 				completion_date: tr.statusId === 9 ? Math.floor((Number.isFinite(completedAt) ? completedAt : Date.now()) / 1000) : 0,
 				created_by: '',
@@ -203,11 +216,12 @@ export class QbittorrentController {
 				return true;
 			});
 
+			const nowSec = Math.floor(Date.now() / 1000);
 			const qbitTorrents = downloads.map((t) => {
 				const savePath = getCatByName(categories, t.categoryName ?? '')?.path || config.incomingDir;
 				const contentPath = t.name ? savePath + '/' + t.name : undefined;
 
-				let state = this.mapStatusIdToQbitState(t.statusId);
+				let state = mapTransferToQbitState(t);
 
 				// -- Validator Check --
 				// If fully downloaded, check if valid.
@@ -240,7 +254,7 @@ export class QbittorrentController {
 					state: state,
 					save_path: savePath,
 					content_path: contentPath,
-					added_on: Math.floor(Date.now() / 1000),
+					added_on: toUnixSeconds(t.addedOn, nowSec),
 					eta: t.timeLeft || 0,
 					category: t.categoryName,
 					uploaded: t.uploadedTotal || 0,
@@ -399,24 +413,27 @@ export class QbittorrentController {
 		this.logger.debug('Delete torrent requested');
 		try {
 			const { hashes, deleteFiles } = req.body;
-			if (!hashes) return res.status(400).send('No hashes provided');
+			if (!hashes || typeof hashes !== 'string') return res.status(400).send('No hashes provided');
 
+			const settings = this.settingsService.get();
 			// Sonarr/Radarr send deleteFiles=true with every removal; the setting can overrule it
-			const keepFiles = !(deleteFiles === true || deleteFiles === 'true') || this.settingsService.get().arrRemovedFiles === 'keep';
+			const keepFiles = !(deleteFiles === true || deleteFiles === 'true') || settings.arrRemovedFiles === 'keep';
+			const blacklistIncomplete = settings.arrBlacklistCancelledIncomplete;
 
-			const hashList = hashes.split('|');
 			// Resolve the btih(s) Sonarr sends back to transfer hashes, falling
 			// back to the input when no transfer matches (raw hash, or the
 			// download is already gone — cancel is then a harmless no-op).
 			const transfers = await this.mediaProviderService.getTransfers();
-			for (const hash of hashList) {
-				if (!hash) continue;
-				const match = transfers.list.find((t) => clientHashMatchesMularrHash(t.hash, hash));
-				if (keepFiles && match?.hash && match.isCompleted) {
-					this.logger.info(`Removing the finished download from the list, keeping its file: ${match.name}`);
-					await this.mediaProviderService.clearCompletedTransfers([match.hash]);
-				} else {
-					await this.mediaProviderService.sendDownloadCommand(match?.hash ?? hash, 'cancel');
+			if (hashes === 'all') {
+				for (const match of transfers.list) {
+					await this.removeTransferForDelete(match, match.hash, keepFiles, blacklistIncomplete);
+				}
+			} else {
+				const hashList = hashes.split('|');
+				for (const hash of hashList) {
+					if (!hash) continue;
+					const match = transfers.list.find((t) => clientHashMatchesMularrHash(t.hash, hash));
+					await this.removeTransferForDelete(match, match?.hash ?? hash, keepFiles, blacklistIncomplete);
 				}
 			}
 			res.send('Ok.');
@@ -425,6 +442,44 @@ export class QbittorrentController {
 			res.status(500).send(e.message);
 		}
 	};
+
+	private async removeTransferForDelete(
+		match: MediaTransfer | undefined,
+		targetHash: string | undefined,
+		keepFiles: boolean,
+		blacklistIncomplete: boolean
+	): Promise<void> {
+		if (!targetHash) return;
+		const isCompleted = !!(match?.isCompleted || match?.statusId === 9);
+		if (keepFiles && match?.hash && isCompleted) {
+			this.logger.info(`Removing the finished download from the list, keeping its file: ${match.name}`);
+			await this.mediaProviderService.clearCompletedTransfers([match.hash]);
+			return;
+		}
+
+		await this.mediaProviderService.sendDownloadCommand(targetHash, 'cancel');
+
+		// Only blacklist incomplete downloads when the opt-in setting is enabled.
+		// Completed downloads are routinely removed by *arr after import and must never be blacklisted.
+		if (blacklistIncomplete && match?.hash && !isCompleted) {
+			this.blacklistCancelledIncomplete(match);
+		}
+	}
+
+	private blacklistCancelledIncomplete(transfer: MediaTransfer): void {
+		const hash = transfer.hash;
+		if (!hash) return;
+		if (this.db.getBlacklistEntry(hash)) {
+			this.logger.debug(`Incomplete download already blacklisted, skipping: ${transfer.name ?? hash}`);
+			return;
+		}
+		const name = transfer.name ?? '';
+		const size = transfer.size && transfer.size > 0 ? transfer.size : null;
+		const reason = 'Cancelled incomplete download via qBittorrent API';
+		this.db.addToBlacklist(hash, name, reason, size);
+		this.events.emit('blacklist.added', { hash: hash.toLowerCase(), name, size, reason });
+		this.logger.info(`Blacklisted cancelled incomplete download: ${name || hash} (${hash})`);
+	}
 
 	getPreferences = async (req: Request, res: Response) => {
 		this.logger.debug('Preferences requested');
@@ -444,32 +499,4 @@ export class QbittorrentController {
 			max_inactive_seeding_time: -1,
 		});
 	};
-
-	private mapStatusIdToQbitState(statusId?: number): string {
-		switch (statusId) {
-			case 0: // Downloading
-				return 'downloading';
-			case 7: // Paused
-				return 'pausedDL';
-			case 9: // Completed
-				// pausedUP, NOT uploading: both map to Sonarr's "Completed" so
-				// import fires, but only pausedUP/stoppedUP lets Sonarr remove
-				// the download after import (with Remove Completed Downloads on).
-				// 'uploading' reads as still seeding, so it's never removed.
-				// aMule keeps sharing the file regardless of what we report.
-				return 'pausedUP';
-			case 3: // Hashing
-			case 2: // Waiting for Hash
-				return 'checkingDL';
-			case 4: // Error
-			case 5: // Insufficient Space
-				return 'error';
-			case 8: // Completing
-				return 'moving';
-			case 10: // Allocating
-				return 'checkingDL';
-			default:
-				return 'downloading';
-		}
-	}
 }

@@ -1,4 +1,4 @@
-import { component, inject, refBindSelect } from 'chispa';
+import { component, inject, refBindCheckbox, refBindSelect } from 'chispa';
 import { SettingsFormService } from '../../../services/SettingsFormService';
 import tpl from './ArrSettings.html';
 
@@ -10,5 +10,6 @@ export const ArrSettings = component(() => {
 	return tpl.fragment({
 		removedFilesSelect: { disabled, _ref: refBindSelect(form.arrRemovedFiles) },
 		releaseNamesSelect: { disabled, _ref: refBindSelect(form.arrReleaseNames) },
+		blacklistCancelledIncompleteCheckbox: { disabled, _ref: refBindCheckbox(form.arrBlacklistCancelledIncomplete) },
 	});
 });
